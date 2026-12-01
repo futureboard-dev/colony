@@ -70,6 +70,7 @@ var paletteCommands = []cmdSpec{
 			{Name: "max-cycles", Kind: flagString, Default: "3", Placeholder: "3", Help: "inner fix loop cap"},
 			{Name: "idle", Kind: flagString, Default: "10", Placeholder: "10", Help: "idle passes before stop"},
 			{Name: "escalate-to", Kind: flagString, Placeholder: "model", Help: "escalation model"},
+			{Name: "model", Kind: flagString, Placeholder: "model", Help: "override builder/fixer model"},
 			{Name: "retry-blocked", Kind: flagBool, Help: "re-queue blocked tasks"},
 			{Name: "review", Kind: flagBool, Help: "LLM review gate before done"},
 			{Name: "parallel", Kind: flagString, Default: "1", Placeholder: "1", Help: "parts built at once (deps respected)"},

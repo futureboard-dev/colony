@@ -45,6 +45,8 @@ Flags:
   --max-passes    Stop after N total passes (0 = unlimited)
   --max-cycles    Cap the inner fix loop per task (default 3)
   --escalate-to   Model to use for escalation role (default: off)
+  --model         Override the builder and fixer model from config (review and
+                  escalation keep their configured models)
   --lang          Language for gates on tasks that have none recorded (each task's
                   own language, set at 'task add', is used when it has one)
   --idle          Consecutive idle passes before stopping (default 10)`,
@@ -57,6 +59,7 @@ var (
 	loopMaxPasses  int
 	loopMaxCycles  int
 	loopEscalateTo string
+	loopModel      string
 	loopLang       string
 	// loopLangExplicit records whether --lang was actually typed, so a task
 	// with no recorded language is never gated with the flag's default.
@@ -74,6 +77,7 @@ func init() {
 	loopCmd.Flags().IntVar(&loopMaxPasses, "max-passes", 0, "stop after N total passes (0 = unlimited)")
 	loopCmd.Flags().IntVar(&loopMaxCycles, "max-cycles", 3, "cap the inner fix loop per task")
 	loopCmd.Flags().StringVar(&loopEscalateTo, "escalate-to", "", "model for escalation role (default: off)")
+	loopCmd.Flags().StringVar(&loopModel, "model", "", "override the builder and fixer model from config")
 	loopCmd.Flags().StringVar(&loopLang, "lang", "", "language for gates on tasks with none recorded (legacy tasks are skipped unless this is passed)")
 	loopCmd.Flags().IntVar(&loopIdleLimit, "idle", 10, "consecutive idle passes before stopping")
 	loopCmd.Flags().BoolVar(&loopRetryBlock, "retry-blocked", false, "re-queue blocked tasks (needs-fix) to continue them in their existing worktree")
@@ -257,7 +261,7 @@ func runLoopRetryGate(cmd *cobra.Command, args []string) error {
 	nodes.Register(reg)
 	registerReviewRecorder(reg, store, task.ID)
 	g, buildErr := graph.BuildGraph(m, reg, func(role string) config.LLMConfig {
-		return cfg.CommandRole("loop", role)
+		return loopRole(cfg, role)
 	})
 	if buildErr != nil {
 		return fmt.Errorf("build graph: %w", buildErr)
@@ -746,7 +750,7 @@ func processTask(ctx context.Context, cfg *config.Config, root string, store *st
 	nodes.Register(reg)
 	registerReviewRecorder(reg, store, task.ID)
 	g, err := graph.BuildGraph(m, reg, func(role string) config.LLMConfig {
-		return cfg.CommandRole("loop", role)
+		return loopRole(cfg, role)
 	})
 	if err != nil {
 		return fmt.Errorf("build graph: %w", err)
@@ -890,7 +894,7 @@ func integrateTask(ctx context.Context, cfg *config.Config, workdir, branch, bas
 	gateOutput, gateErr := gate()
 	if gateErr != nil {
 		fmt.Fprintf(out, "%sloop: integration gate failed — asking fixer agent to repair%s\n", ansiYellow, ansiReset)
-		fixerCfg := cfg.CommandRole("loop", graph.RoleFixer)
+		fixerCfg := loopRole(cfg, graph.RoleFixer)
 		ex := llm.New(fixerCfg)
 		fixPrompt, ferr := prompt.Fix("integration gate", capGateOutput(gateOutput), module.CheckList(lang))
 		if ferr == nil {
@@ -955,7 +959,7 @@ func mergeAndResolve(ctx context.Context, cfg *config.Config, workdir, ref, name
 			"Remove all conflict markers.", name, strings.Join(conflictFiles, ", "), name)
 		fixPrompt, err := prompt.Fix("merge with "+name, feedback, module.CheckList(lang))
 		if err == nil {
-			if aerr := llm.New(cfg.CommandRole("loop", graph.RoleFixer)).RunAgent(ctx, workdir, fixPrompt, out); aerr != nil {
+			if aerr := llm.New(loopRole(cfg, graph.RoleFixer)).RunAgent(ctx, workdir, fixPrompt, out); aerr != nil {
 				fmt.Fprintf(out, "%sloop: fixer agent error: %v%s\n", ansiYellow, aerr, ansiReset)
 			}
 		}
@@ -1298,7 +1302,7 @@ func escalateTask(ctx context.Context, cfg *config.Config, root string, store *s
 	reg := graph.NewRegistry()
 	nodes.Register(reg)
 	g, err := graph.BuildGraph(m, reg, func(role string) config.LLMConfig {
-		return cfg.CommandRole("loop", role)
+		return loopRole(cfg, role)
 	})
 	if err != nil {
 		return fmt.Errorf("escalation build graph: %w", err)
@@ -1362,10 +1366,20 @@ func toolFromLLMConfig(c config.LLMConfig) fix.Tool {
 // and the task is simply blocked with reason, exactly as before this part.
 // workdir may be "" when the task blocked before its worktree existed, in
 // which case a triager has no worktree to act in.
+// loopRole resolves a role's LLM config for the loop, applying --model to the
+// builder and fixer only so review and escalation stay on their own models.
+func loopRole(cfg *config.Config, role string) config.LLMConfig {
+	c := cfg.CommandRole("loop", role)
+	if loopModel != "" && (role == graph.RoleBuilder || role == graph.RoleFixer) {
+		c.Model = loopModel
+	}
+	return c
+}
+
 func blockTask(ctx context.Context, cfg *config.Config, store *storage.SQLiteStore, task *storage.Task, role, reason, workdir string, logw io.Writer) error {
 	var tool fix.Tool
 	if cfg != nil {
-		tool = toolFromLLMConfig(cfg.CommandRole("loop", role))
+		tool = toolFromLLMConfig(loopRole(cfg, role))
 		if err := store.UpdateTaskBlockTool(task.ID, string(tool)); err != nil {
 			fmt.Fprintf(logw, "%sloop: record block tool: %v%s\n", ansiYellow, err, ansiReset)
 		}

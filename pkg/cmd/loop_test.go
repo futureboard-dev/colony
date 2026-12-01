@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/futureboard-dev/colony/pkg/config"
 	"github.com/futureboard-dev/colony/pkg/mission/nodes"
 	"github.com/futureboard-dev/colony/pkg/module"
 	"github.com/futureboard-dev/colony/pkg/storage"
@@ -1227,6 +1228,41 @@ func TestGHEnv(t *testing.T) {
 		}
 		if !strings.HasPrefix(env[len(env)-1], "GH_TOKEN=") {
 			t.Fatalf("last env entry = %q, want GH_TOKEN=...", env[len(env)-1])
+		}
+	})
+}
+
+func TestLoopRole_ModelOverride(t *testing.T) {
+	cfg := &config.Config{
+		LLM: config.LLMConfig{Provider: "deepseek", Model: "deepseek-reasoner"},
+		Commands: map[string]config.ScopeConfig{
+			"loop": {Roles: map[string]config.LLMConfig{
+				graph.RoleReview: {Provider: "anthropic", Model: "claude-opus-5-5"},
+			}},
+		},
+	}
+
+	t.Run("no flag keeps config", func(t *testing.T) {
+		loopModel = ""
+		if got := loopRole(cfg, graph.RoleBuilder).Model; got != "deepseek-reasoner" {
+			t.Errorf("builder model = %q, want deepseek-reasoner", got)
+		}
+	})
+
+	t.Run("flag overrides builder and fixer only", func(t *testing.T) {
+		loopModel = "deepseek-chat"
+		defer func() { loopModel = "" }()
+		for _, role := range []string{graph.RoleBuilder, graph.RoleFixer} {
+			got := loopRole(cfg, role)
+			if got.Model != "deepseek-chat" || got.Provider != "deepseek" {
+				t.Errorf("%s = %+v, want deepseek/deepseek-chat", role, got)
+			}
+		}
+		if got := loopRole(cfg, graph.RoleReview).Model; got != "claude-opus-5-5" {
+			t.Errorf("review model = %q, want claude-opus-5-5", got)
+		}
+		if got := loopRole(cfg, graph.RoleEscalation).Model; got != "deepseek-reasoner" {
+			t.Errorf("escalation model = %q, want deepseek-reasoner", got)
 		}
 	})
 }
