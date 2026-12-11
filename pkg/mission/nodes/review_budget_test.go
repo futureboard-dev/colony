@@ -244,6 +244,37 @@ func TestReviewBinaryFailsClosed(t *testing.T) {
 	}
 }
 
+func TestReviewStubsBinaryListedInSpec(t *testing.T) {
+	dir := reviewFixture(t)
+	write(t, dir, "SPEC.md", "CREATE:\n- `fixtures/a.wav`\n- `main.go`\n")
+	if err := os.MkdirAll(filepath.Join(dir, "fixtures"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	write(t, dir, "fixtures/a.wav", "\x00\x01\x02binary")
+	write(t, dir, "main.go", "required implementation")
+	f := &fakeReviewer{}
+	out, err := runReview(t, newFakeReview(f), dir, nil)
+	if err != nil || out.Envelope.Decision != graph.APPROVED || len(f.prompts) != 1 {
+		t.Fatal(out, err)
+	}
+	p := f.prompts[0]
+	if strings.Contains(p, "GIT binary patch") || !strings.Contains(p, "Binary file fixtures/a.wav is listed in the spec") || !strings.Contains(p, "required implementation") {
+		t.Fatal(p)
+	}
+}
+
+func TestReviewBlocksBinaryNotListedInSpec(t *testing.T) {
+	dir := reviewFixture(t)
+	write(t, dir, "SPEC.md", "CREATE:\n- `a.wav`\n")
+	write(t, dir, "a.wav", "\x00\x01\x02binary")
+	write(t, dir, "b.wav", "\x00\x01\x02binary")
+	f := &fakeReviewer{}
+	out, err := runReview(t, newFakeReview(f), dir, nil)
+	if err == nil || !strings.Contains(err.Error(), "b.wav") || strings.Contains(err.Error(), "a.wav,") || out.Envelope.Decision == graph.APPROVED || len(f.prompts) != 0 {
+		t.Fatal(out, err)
+	}
+}
+
 func TestReviewSeesWorkCommittedOnBranch(t *testing.T) {
 	dir := reviewFixture(t)
 	write(t, dir, "base.go", "already on base")

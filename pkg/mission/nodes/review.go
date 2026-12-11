@@ -59,9 +59,11 @@ func (n *ReviewNode) Run(ctx context.Context, in graph.Input) (graph.Output, err
 	if err != nil {
 		return graph.Output{}, err
 	}
-	// A model cannot review binary content, so it can never be approved.
-	if strings.Contains(diff, "GIT binary patch") {
-		return graph.Output{}, fmt.Errorf("review coverage blocked: binary artifacts present; no content was reviewed or approved; full input: %s", evidencePath)
+	// A model cannot review binary content: only binaries the spec names by
+	// exact path may pass, as a stub; any other blocks approval.
+	diff, unlisted := stubSpecBinaries(diff, spec)
+	if len(unlisted) > 0 {
+		return graph.Output{}, fmt.Errorf("review coverage blocked: binary artifacts not listed in SPEC.md (%s); no content was reviewed or approved; full input: %s", strings.Join(unlisted, ", "), evidencePath)
 	}
 	if diff == "" {
 		// No diff means the agent produced no changes — reject so the task is
@@ -168,4 +170,59 @@ func reviewDiff(workdir, base string) (string, error) {
 // ReviewNodeFactory returns a NodeFactory for the review role.
 func ReviewNodeFactory(agentID string, cfg config.LLMConfig) (graph.Node, error) {
 	return NewReviewNode(agentID, cfg), nil
+}
+
+// stubSpecBinaries replaces each binary file section of diff whose path the
+// spec names in backticks with a one-line note, and returns the paths of
+// binary sections it could not stub. A section whose path cannot be read
+// (e.g. a rename) is reported as unlisted, so it still fails closed.
+func stubSpecBinaries(diff, spec string) (string, []string) {
+	if !strings.Contains(diff, "GIT binary patch") {
+		return diff, nil
+	}
+	var out strings.Builder
+	var unlisted []string
+	lines := strings.SplitAfter(diff, "\n")
+	var cur strings.Builder
+	flush := func() {
+		sec := cur.String()
+		cur.Reset()
+		if !strings.Contains(sec, "GIT binary patch") {
+			out.WriteString(sec)
+			return
+		}
+		path := binarySectionPath(sec)
+		if path == "" || !strings.Contains(spec, "`"+path+"`") {
+			if path == "" {
+				path = "unknown path"
+			}
+			unlisted = append(unlisted, path)
+			return
+		}
+		fmt.Fprintf(&out, "diff --git a/%s b/%s\nBinary file %s is listed in the spec; its content is not shown and was not reviewed. Do not reject because its content is missing.\n", path, path, path)
+	}
+	for _, line := range lines {
+		if strings.HasPrefix(line, "diff --git ") && cur.Len() > 0 {
+			flush()
+		}
+		cur.WriteString(line)
+	}
+	flush()
+	return out.String(), unlisted
+}
+
+// binarySectionPath reads P from a "diff --git a/P b/P" header; "" when the
+// two sides differ.
+func binarySectionPath(sec string) string {
+	header, _, _ := strings.Cut(sec, "\n")
+	rest := strings.TrimPrefix(header, "diff --git ")
+	if (len(rest)-5)%2 != 0 || len(rest) < 7 {
+		return ""
+	}
+	n := (len(rest) - 5) / 2
+	a, b := rest[:2+n], rest[2+n:]
+	if !strings.HasPrefix(a, "a/") || b != " b/"+a[2:] {
+		return ""
+	}
+	return a[2:]
 }
