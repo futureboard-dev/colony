@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/futureboard-dev/colony/pkg/control"
 	"github.com/futureboard-dev/colony/pkg/storage"
 )
 
@@ -121,7 +122,7 @@ func (m *Model) renderLoopControlModal(frameW, frameH int) string {
 	b.WriteString(m.styleHints("[s] Stop after current task   (sentinel file)") + "\n")
 	b.WriteString(m.styleHints("[K] Kill now (SIGTERM)        (needs PID file)") + "\n")
 	b.WriteString(m.styleHints("[r] Restart loop              (kill + start)") + "\n")
-	b.WriteString(" " + m.theme.Dim.Render("    restarts as: colony "+strings.Join(lastLoopArgs(m.opts.ColonyDir), " ")) + "\n")
+	b.WriteString(" " + m.theme.Dim.Render("    restarts as: colony "+strings.Join(control.LastLoopArgs(m.opts.ColonyDir), " ")) + "\n")
 
 	b.WriteString("\n" + m.theme.Subtitle.Render(" ── When idle ──") + "\n")
 	b.WriteString(m.styleHints("[Enter] Run once (--once)") + "\n")

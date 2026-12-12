@@ -46,6 +46,7 @@ type Theme struct {
 	StateProgress lipgloss.Style
 	StateNeedsFix lipgloss.Style
 	StateBlocked  lipgloss.Style
+	StatePaused   lipgloss.Style
 	StateDone     lipgloss.Style
 	VerdictPass   lipgloss.Style
 	VerdictWarn   lipgloss.Style
@@ -58,6 +59,7 @@ const (
 	iconProgress   = "◷"
 	iconNeedsFix   = "◉"
 	iconBlocked    = "⊘"
+	iconPaused     = "‖"
 	iconDone       = "●"
 	iconRunning    = "●"
 	iconStopping   = "◷"
@@ -72,7 +74,7 @@ const (
 
 // asciiIcons is the fallback map for terminals without reliable Unicode.
 var asciiIcons = map[string]string{
-	"○": "o", "◷": "*", "◉": "!", "⊘": "x", "●": "+",
+	"○": "o", "◷": "*", "◉": "!", "⊘": "x", "‖": "=", "●": "+",
 	"✗": "x", "✓": "v", "▲": "!", "▶": ">", "↓": "v",
 	"…": "...", "—": "-", "·": ".",
 }
@@ -126,6 +128,7 @@ func DefaultTheme(noColor bool) *Theme {
 
 		t.StateOpen, t.StateProgress = faint, plain
 		t.StateNeedsFix, t.StateBlocked, t.StateDone = bold, bold.Underline(true), plain
+		t.StatePaused = faint
 		t.VerdictPass, t.VerdictWarn, t.VerdictFail = plain, bold, bold.Underline(true)
 		return t
 	}
@@ -158,6 +161,7 @@ func DefaultTheme(noColor bool) *Theme {
 	t.StateProgress = lipgloss.NewStyle().Foreground(c("117"))
 	t.StateNeedsFix = lipgloss.NewStyle().Foreground(c("221"))
 	t.StateBlocked = lipgloss.NewStyle().Foreground(c("203"))
+	t.StatePaused = lipgloss.NewStyle().Foreground(c("137"))
 	t.StateDone = lipgloss.NewStyle().Foreground(c("114"))
 	t.VerdictPass = t.StateDone
 	t.VerdictWarn = t.StateNeedsFix
@@ -191,6 +195,8 @@ func StateIcon(state string) string {
 		return iconNeedsFix
 	case "blocked":
 		return iconBlocked
+	case "paused":
+		return iconPaused
 	case "done":
 		return iconDone
 	default:
@@ -210,6 +216,8 @@ func (t *Theme) StateStyle(state string) lipgloss.Style {
 		return t.StateNeedsFix
 	case "blocked":
 		return t.StateBlocked
+	case "paused":
+		return t.StatePaused
 	case "done":
 		return t.StateDone
 	default:
@@ -230,6 +238,8 @@ func StateColor(state string, theme *Theme) string {
 		return "221"
 	case "blocked":
 		return "203"
+	case "paused":
+		return "137"
 	case "done":
 		return "114"
 	case "in-progress", "building":

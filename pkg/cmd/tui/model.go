@@ -7,6 +7,7 @@ import (
 
 	"github.com/charmbracelet/bubbles/textinput"
 	"github.com/charmbracelet/bubbletea"
+	"github.com/futureboard-dev/colony/pkg/control"
 	"github.com/futureboard-dev/colony/pkg/module"
 	"github.com/futureboard-dev/colony/pkg/storage"
 )
@@ -129,7 +130,7 @@ type Model struct {
 	opts     Options
 	theme    *Theme
 	notifier *Notifier
-	poller   *Poller
+	poller   *control.Poller
 
 	store Store
 
@@ -137,8 +138,8 @@ type Model struct {
 	modal    Modal
 	confirm  *ConfirmState
 	cursor   int
-	queue    QueueFilter
-	sessFilt SessionsFilter
+	queue    control.QueueFilter
+	sessFilt control.SessionsFilter
 
 	tasks      []storage.Task
 	sessions   []storage.Session
@@ -161,7 +162,7 @@ type Model struct {
 	frozen    bool
 	wrapLines bool
 	scrollOff int
-	tailer    *LogTailer
+	tailer    *control.LogTailer
 
 	refresh      time.Duration
 	refreshCount int
@@ -181,7 +182,7 @@ type Model struct {
 
 	// Command palette state and the child process it drives.
 	palette paletteState
-	runner  *Runner
+	runner  *control.Runner
 
 	// Review modal state. Runs are fetched when the modal opens rather than on
 	// every poll tick, since they are only visible there.
@@ -246,21 +247,21 @@ func New(opts Options, store Store) *Model {
 		opts:        opts,
 		theme:       DefaultTheme(opts.NoColor),
 		notifier:    NewNotifier(nil),
-		poller:      NewPoller(nil),
+		poller:      control.NewPoller(nil),
 		store:       store,
 		view:        opts.StartView,
 		modal:       ModalNone,
-		queue:       QueueFilter{State: "", Sort: "created", Search: ""},
-		sessFilt:    SessionsFilter{Sort: "started"},
+		queue:       control.QueueFilter{State: "", Sort: "created", Search: ""},
+		sessFilt:    control.SessionsFilter{Sort: "started"},
 		refresh:     refresh,
 		lastActive:  make(map[string]time.Time),
 		searchInput: search,
 		output:      newRingBuffer(LiveOutputCapacity),
 		addInputs:   []textinput.Model{desc, spec, base, lang},
-		runner:      NewRunner(),
+		runner:      control.NewRunner(),
 	}
 	if opts.ColonyDir != "" {
-		m.tailer = NewLogTailer(filepath.Join(opts.ColonyDir, loopLogFile))
+		m.tailer = control.NewLogTailer(filepath.Join(opts.ColonyDir, control.LoopLogFile))
 	}
 	if m.view == ViewTaskDetail {
 		m.view = ViewQueue // task detail requires a selected task
@@ -863,7 +864,7 @@ func (m *Model) handleConfirmKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 func (m *Model) listLen() int {
 	switch m.view {
 	case ViewQueue:
-		return len(Apply(m.tasks, m.queue))
+		return len(control.Apply(m.tasks, m.queue))
 	case ViewSessions:
 		return len(m.filteredSessions())
 	default:

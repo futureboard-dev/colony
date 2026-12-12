@@ -1,0 +1,29 @@
+/* Colours from STYLE.md. This is the only file that may contain hex colours. */
+:root {
+  --bg: #0b0d0e; /* page */
+  --bg-raised: #101315; /* status line, prompt, editor chrome */
+  --bg-panel: #0d1011; /* editor / pre blocks */
+  --line: #1d2226; /* panel borders, dividers */
+  --line-2: #2a3137; /* button borders, keycaps */
+  --fg: #c5ccd3; /* body text */
+  --fg-dim: #7d868f; /* labels, meta */
+  --fg-faint: #3f474e; /* line numbers, timestamps only */
+
+  --accent: #ff8a2a; /* brand, active nav, primary buttons, prompt, cursor, working */
+  --accent-bg: #26170b; /* active nav / selected row background */
+  --ok: #6dff9e; /* done, shipped, gate pass, PR ready, diff + */
+  --ok-line: #173322;
+  --ok-bg: #0b140f;
+  --alarm: #ff4a4a; /* blocked, gate fail, diff - */
+  --alarm-line: #4a1f1f;
+  --alarm-bg: #120d0e;
+  --alarm-strip: #1a0b0b;
+  --review: #a58bff; /* review, escalation, markdown headings */
+  --note: #ffc640; /* spec annotations */
+  --queued: #1f2529; /* queued hive cell */
+  --paused: #b07a45; /* paused by user; never blinks, never triggers panic */
+
+  /* Named only in STYLE.md's component table. */
+  --alarm-text: #ff6b6b; /* panic strip message */
+  --track: #262c31; /* agent lane track */
+}

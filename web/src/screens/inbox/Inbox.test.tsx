@@ -1,0 +1,99 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it } from "vitest";
+import { EventsProvider } from "../../app/events";
+import { routes } from "../../app/routes";
+import { TestEventSource } from "../../test/eventSource";
+import { blockedTask, makeState } from "../../test/fixtures";
+import { Inbox } from "./Inbox";
+import { refuse, stubApi } from "./testApi";
+
+function show() {
+  render(
+    <EventsProvider>
+      <Inbox />
+    </EventsProvider>,
+  );
+  return screen.getByLabelText<HTMLInputElement>("Command");
+}
+function submit(input: HTMLInputElement, value: string) {
+  fireEvent.change(input, { target: { value } });
+  fireEvent.submit(input);
+}
+const lines = () =>
+  [...document.querySelectorAll(".log-tail .line")].map((l) => l.textContent);
+
+beforeEach(() => TestEventSource.install());
+
+it("is the home screen", () => {
+  expect(routes[0]).toMatchObject({ path: "/inbox", component: Inbox });
+});
+
+it("shows the state once it arrives", () => {
+  stubApi();
+  show();
+  expect(screen.queryByText("needs you")).toBeNull();
+  TestEventSource.latest.send("state", makeState([blockedTask]));
+  expect(screen.getByRole("article")).toBeTruthy();
+  expect(screen.getByRole("link", { name: /T-039 .* blocked/ })).toBeTruthy();
+});
+
+describe("log tail", () => {
+  it("shows the last five lines, newest first, without blank ones", () => {
+    stubApi();
+    show();
+    expect(screen.getByText("no output yet")).toBeTruthy();
+    ["1", "2", "", "3", "4", "5", "6", "\x1b[0m"].forEach((line, i) =>
+      TestEventSource.latest.send("log", { line }, i + 1),
+    );
+    expect(lines()).toEqual(["6", "5", "4", "3", "2"].map((n) => `build  ${n}`));
+  });
+
+  it("says when the stream is down", () => {
+    stubApi();
+    show();
+    TestEventSource.latest.fail("lost");
+    expect(screen.getByText("offline")).toBeTruthy();
+  });
+});
+
+describe("prompt", () => {
+  it("drafts a spec from free text and opens it", async () => {
+    const calls = stubApi({
+      "GET /api/specs": { specs: [{ slug: "add-rate-limits" }] },
+      "POST /api/jobs": { id: "j1" },
+    });
+    submit(show(), " Add rate limits ");
+    await waitFor(() => expect(window.location.hash).toBe("#/specs/add-rate-limits-2"));
+    expect(calls.at(-1)).toEqual({
+      method: "POST",
+      path: "/api/jobs",
+      body: {
+        cmd: "spec-feature",
+        args: ["add-rate-limits-2"],
+        files: [{ name: "requirements.md", content: "Add rate limits" }],
+      },
+    });
+  });
+
+  it("runs a command typed by name instead", async () => {
+    const calls = stubApi();
+    submit(show(), "Loop");
+    await waitFor(() => expect(window.location.hash).toBe("#/running"));
+    expect(calls).toEqual([]);
+  });
+
+  it("does nothing on empty text", () => {
+    const calls = stubApi();
+    submit(show(), "  ");
+    expect(calls).toEqual([]);
+  });
+
+  it("keeps the text when the draft cannot start", async () => {
+    stubApi({ "GET /api/specs": { specs: [] }, "POST /api/jobs": refuse(409, "busy") });
+    const input = show();
+    submit(input, "Add rate limits");
+    expect(await screen.findByText("busy")).toBeTruthy();
+    expect(input.value).toBe("Add rate limits");
+    expect(input.readOnly).toBe(false);
+  });
+});

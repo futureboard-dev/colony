@@ -1,0 +1,137 @@
+.running {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.running .divider {
+  margin-bottom: 12px;
+  overflow: hidden;
+  color: var(--fg-dim);
+  white-space: nowrap;
+}
+.running .divider .label {
+  color: var(--fg);
+}
+.running .dim,
+.running .empty,
+.running .facts,
+.running [role="status"] {
+  color: var(--fg-dim);
+  font-size: 12px;
+}
+.running .facts {
+  margin-bottom: 12px;
+  overflow-wrap: anywhere;
+}
+.running .error[role="status"] {
+  color: var(--alarm-text);
+}
+
+.loop-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 14px;
+  align-items: center;
+}
+.loop-controls .active {
+  color: var(--accent);
+}
+.loop-controls .crashed {
+  color: var(--alarm);
+}
+.loop-controls button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  font-size: 12px;
+}
+.loop-controls .danger {
+  color: var(--alarm);
+}
+.loop-controls button:disabled {
+  color: var(--fg-dim);
+  cursor: default;
+}
+
+.running .picker {
+  font-size: 12px;
+}
+.running .picker label {
+  margin-right: 10px;
+  color: var(--fg-dim);
+}
+.running .picker select {
+  max-width: 100%;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 0;
+  background: var(--bg-raised);
+}
+
+/* dependency graph */
+.graph {
+  overflow-x: auto;
+}
+.graph svg {
+  display: block;
+}
+.graph .edge {
+  fill: none;
+  stroke: var(--line-2);
+}
+.graph .box {
+  fill: var(--bg-panel);
+  stroke: var(--line-2);
+}
+.graph .node:hover .box {
+  fill: var(--bg-raised);
+}
+.graph .node:focus-visible {
+  outline: none;
+}
+.graph .node:focus-visible .box {
+  stroke-width: 2;
+}
+.graph text {
+  fill: var(--fg-dim);
+  font-size: 11px;
+}
+.graph .title {
+  fill: var(--fg);
+  font-size: 12px;
+}
+.graph .done .box {
+  stroke: var(--ok);
+}
+.graph .done .label {
+  fill: var(--ok);
+}
+/* Only the frame and the state move, so that the title stays readable. */
+.graph .working .box,
+.graph .working .label {
+  animation: dot 2s ease-in-out infinite;
+}
+.graph .working .box {
+  stroke: var(--accent);
+}
+.graph .working .label {
+  fill: var(--accent);
+}
+.graph .blocked .box,
+.graph .blocked .label {
+  animation: panic 0.9s steps(1) infinite;
+}
+.graph .blocked .box {
+  stroke: var(--alarm);
+}
+.graph .blocked .label {
+  fill: var(--alarm);
+}
+.graph .paused .box {
+  stroke: var(--paused);
+}
+.graph .paused .label {
+  fill: var(--paused);
+}

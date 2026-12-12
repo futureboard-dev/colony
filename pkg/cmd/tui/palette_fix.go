@@ -5,6 +5,7 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/futureboard-dev/colony/pkg/config"
+	"github.com/futureboard-dev/colony/pkg/control"
 	"github.com/futureboard-dev/colony/pkg/fix"
 )
 
@@ -75,7 +76,7 @@ func (p *paletteState) applyFixChoice(choice fix.Choice) {
 	if choice.Model == "" {
 		return
 	}
-	spec := paletteCommands[p.spec]
+	spec := control.Commands[p.spec]
 	for i, f := range spec.Flags {
 		if f.Name == "model" && p.values[i] == "" {
 			p.values[i] = choice.Model

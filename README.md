@@ -67,6 +67,7 @@ colony/
 │   │   ├── task.go            # `colony task`
 │   │   ├── task_done.go       # `colony task done`
 │   │   ├── task_list.go       # `colony task list`
+│   │   ├── serve.go           # `colony serve`
 │   │   ├── tui.go             # `colony tui`
 │   │   └── tui/                # TUI views, models, keybinds
 │   │
@@ -88,6 +89,7 @@ colony/
 │   │   └── module-prompts/    # review lenses, architect, estimator, …
 │   │
 │   ├── module/               # shared helpers (workspace, worktree, gates, io)
+│   ├── server/               # web dashboard: HTTP API, events, embedded UI
 │   ├── storage/              # sqlite-backed task storage
 │   └── output/               # terminal output formatting
 │
@@ -247,6 +249,7 @@ colony task add "write unit tests for auth"        # create a task
 colony task list                                   # list tasks
 colony task done <id>                              # mark task complete
 colony tui                                         # launch the terminal UI
+colony serve                                       # serve the web dashboard
 ```
 
 ### TUI mode (`colony tui`)
@@ -271,6 +274,25 @@ colony tui --force            # start even if another TUI instance is detected
 
 Requires an initialized project (`colony init`). Only one TUI instance may run
 against a project at a time, guarded by a lock file (override with `--force`).
+
+### Web dashboard (`colony serve`)
+
+A local web dashboard for the project, served from the colony binary itself (no
+Node needed).
+
+```bash
+colony serve                  # listen on 127.0.0.1:7777
+colony serve --port 8080      # use another port
+colony serve --open           # also open it in the browser
+```
+
+It prints a URL like `http://127.0.0.1:7777/?token=…`. Open that exact URL: the
+token is exchanged for a cookie and is new each time the server starts, so after
+a restart use the newly printed one. The server accepts connections from this
+machine only.
+
+Requires an initialized project (`colony init`). It can run at the same time as
+`colony tui`.
 
 ### Code review (`colony review`)
 

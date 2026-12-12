@@ -2,6 +2,8 @@ package tui
 
 import (
 	"strings"
+
+	"github.com/futureboard-dev/colony/pkg/control"
 )
 
 // paletteFormRows is the number of form rows visible at once. The form scrolls
@@ -28,7 +30,7 @@ func (m *Model) renderPaletteModal(frameW, frameH int) string {
 // command with a Flow actually runs.
 func (m *Model) renderPaletteFixPicker(frameW int) string {
 	w := modalWidth(frameW, 66)
-	spec := paletteCommands[m.palette.spec]
+	spec := control.Commands[m.palette.spec]
 
 	var b strings.Builder
 	b.WriteString(m.palette.fixPicker.view(m.theme))
@@ -40,14 +42,14 @@ func (m *Model) renderPaletteFixPicker(frameW int) string {
 // renderPalettePicker lists the runnable commands.
 func (m *Model) renderPalettePicker(frameW int) string {
 	w := modalWidth(frameW, 66)
-	start, end := window(len(paletteCommands), m.palette.cursor, palettePickerRows)
+	start, end := window(len(control.Commands), m.palette.cursor, palettePickerRows)
 
 	var b strings.Builder
 	if start > 0 {
 		b.WriteString(" " + m.theme.Dim.Render(m.theme.icon("▲")+" more above") + "\n")
 	}
 	for i := start; i < end; i++ {
-		spec := paletteCommands[i]
+		spec := control.Commands[i]
 		marker, style := "  ", m.theme.StatusText
 		if i == m.palette.cursor {
 			marker, style = m.theme.icon("▶")+" ", m.theme.Selected
@@ -57,7 +59,7 @@ func (m *Model) renderPalettePicker(frameW int) string {
 		b.WriteString(m.theme.Dim.Render(truncate(spec.Summary, w-30)))
 		b.WriteString("\n")
 	}
-	if end < len(paletteCommands) {
+	if end < len(control.Commands) {
 		b.WriteString(" " + m.theme.Dim.Render(m.theme.icon("↓")+" more below") + "\n")
 	}
 	b.WriteString("\n")
@@ -70,7 +72,7 @@ func (m *Model) renderPalettePicker(frameW int) string {
 func (m *Model) renderPaletteForm(frameW int) string {
 	w := modalWidth(frameW, 72)
 	inner := w - 2
-	spec := paletteCommands[m.palette.spec]
+	spec := control.Commands[m.palette.spec]
 	p := &m.palette
 
 	rows := m.paletteRows(spec)
@@ -102,7 +104,7 @@ func (m *Model) renderPaletteForm(frameW int) string {
 }
 
 // paletteRows renders one display line per focusable form field.
-func (m *Model) paletteRows(spec cmdSpec) []string {
+func (m *Model) paletteRows(spec control.CommandSpec) []string {
 	p := &m.palette
 	rows := make([]string, 0, p.fieldCount(spec)+1)
 	row := 0
@@ -114,7 +116,7 @@ func (m *Model) paletteRows(spec cmdSpec) []string {
 	}
 	for i, f := range spec.Flags {
 		focused := p.focus == row
-		if f.Kind == flagBool {
+		if f.Kind == control.FlagBool {
 			rows = append(rows, m.paletteBoolRow(f, p.bools[i], focused))
 		} else {
 			rows = append(rows, m.paletteTextRow("--"+f.Name, p.values[i],
@@ -149,7 +151,7 @@ func (m *Model) paletteTextRow(label, value, placeholder string, required, focus
 }
 
 // paletteBoolRow formats "  [x] --flag  help" for a boolean flag.
-func (m *Model) paletteBoolRow(f cmdFlag, on, focused bool) string {
+func (m *Model) paletteBoolRow(f control.FlagSpec, on, focused bool) string {
 	marker := "  "
 	if focused {
 		marker = m.theme.icon("▶") + " "
