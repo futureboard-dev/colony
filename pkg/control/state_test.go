@@ -9,7 +9,7 @@ import (
 
 func TestStateOrder(t *testing.T) {
 	groups := [][]string{
-		{"open"}, {"in-progress", "building", "running"}, {"needs-fix"}, {"blocked"}, {"done"}, {"unknown"},
+		{"open"}, {"in-progress", "building", "running"}, {"needs-fix"}, {"blocked"}, {"paused"}, {"done"}, {"unknown"},
 	}
 	for i, group := range groups {
 		for _, state := range group {
@@ -22,6 +22,16 @@ func TestStateOrder(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestCountByState_Paused(t *testing.T) {
+	if n, ok := CountByState(nil)["paused"]; !ok || n != 0 {
+		t.Errorf("paused should be a known state with count 0, got %d (present=%v)", n, ok)
+	}
+	counts := CountByState([]storage.Task{{State: "paused"}, {State: "paused"}, {State: "blocked"}})
+	if counts["paused"] != 2 || counts["blocked"] != 1 {
+		t.Errorf("counts = %v, want 2 paused and 1 blocked", counts)
 	}
 }
 

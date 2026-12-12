@@ -6,6 +6,7 @@ import "github.com/futureboard-dev/colony/pkg/storage"
 func CountByState(tasks []storage.Task) map[string]int {
 	counts := map[string]int{
 		"open": 0, "needs-fix": 0, "blocked": 0, "done": 0, "in-progress": 0, "running": 0,
+		StatePaused: 0,
 	}
 	for _, t := range tasks {
 		counts[t.State]++
@@ -14,7 +15,7 @@ func CountByState(tasks []storage.Task) map[string]int {
 }
 
 // StateOrder orders states for the "state" sort: open first, then in-progress,
-// needs-fix, blocked, done.
+// needs-fix, blocked, paused, done.
 func StateOrder(state string) int {
 	switch state {
 	case "open":
@@ -25,8 +26,10 @@ func StateOrder(state string) int {
 		return 2
 	case "blocked":
 		return 3
-	case "done":
+	case StatePaused:
 		return 4
+	case "done":
+		return 5
 	default:
 		return 9
 	}

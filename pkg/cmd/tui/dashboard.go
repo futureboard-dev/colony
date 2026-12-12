@@ -36,6 +36,9 @@ func (m *Model) renderDashboard(w, h int) string {
 func (m *Model) dashQueueSummary(w int) string {
 	counts := control.CountByState(m.tasks)
 	order := []string{"open", "in-progress", "needs-fix", "blocked", "done"}
+	if counts["paused"] > 0 { // only when relevant: the pane is short
+		order = []string{"open", "in-progress", "needs-fix", "blocked", "paused", "done"}
+	}
 
 	max := 1
 	for _, s := range order {
