@@ -1,4 +1,6 @@
 import { Inbox } from "../screens/inbox/Inbox";
+import { Specs } from "../screens/specs/Specs";
+import { useSpecCount } from "../screens/specs/useSpecs";
 import type { Route, ScreenProps } from "./router";
 import { needsYou } from "./state";
 
@@ -13,7 +15,7 @@ function Stub(_: ScreenProps) {
  */
 export const routes: Route[] = [
   { path: "/inbox", component: Inbox, nav: { label: "inbox", useCount: (s) => (s ? needsYou(s).length : undefined) } },
-  { path: "/specs/:slug?", component: Stub, nav: { label: "specs" } },
+  { path: "/specs/:slug?", component: Specs, nav: { label: "specs", useCount: useSpecCount } },
   { path: "/running/:group?", component: Stub, nav: { label: "running", useCount: (s) => s?.counts.agents } },
   { path: "/history", component: Stub, nav: { label: "history" } },
   { path: "/task/:id", component: Stub, overlay: true },
