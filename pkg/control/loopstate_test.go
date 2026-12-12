@@ -1,4 +1,4 @@
-package tui
+package control
 
 import (
 	"errors"
@@ -21,7 +21,7 @@ func TestLoopStateStaleAndLive(t *testing.T) {
 	t.Run("live pid is running", func(t *testing.T) {
 		// A PID we can guarantee is dead is unreliable, so use a real adjacent
 		// process: the current process is alive.
-		pidPath := filepath.Join(dir, loopPidFile)
+		pidPath := filepath.Join(dir, LoopPidFile)
 		if err := os.WriteFile(pidPath, []byte("1\n"), 0644); err != nil {
 			t.Fatal(err)
 		}
@@ -40,7 +40,7 @@ func TestLoopStateStaleAndLive(t *testing.T) {
 		// Write a definitely-dead PID (far beyond typical max pid, e.g. 4194303
 		// is unlikely but to be safe use a huge value that cannot exist).
 		grantedPid := 99999999
-		pidPath := filepath.Join(dir, loopPidFile)
+		pidPath := filepath.Join(dir, LoopPidFile)
 		if err := os.WriteFile(pidPath, []byte(strconv.Itoa(grantedPid)+"\n"), 0644); err != nil {
 			t.Fatal(err)
 		}
@@ -56,7 +56,7 @@ func TestLoopStateStaleAndLive(t *testing.T) {
 	})
 
 	t.Run("live pid is not recovered", func(t *testing.T) {
-		pidPath := filepath.Join(dir, loopPidFile)
+		pidPath := filepath.Join(dir, LoopPidFile)
 		// Use the current process as a live PID.
 		if err := os.WriteFile(pidPath, []byte("1\n"), 0644); err != nil {
 			t.Fatal(err)

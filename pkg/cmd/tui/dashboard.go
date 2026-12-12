@@ -5,6 +5,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/futureboard-dev/colony/pkg/control"
 	"github.com/futureboard-dev/colony/pkg/storage"
 )
 
@@ -33,7 +34,7 @@ func (m *Model) renderDashboard(w, h int) string {
 
 // dashQueueSummary renders per-state counts with proportional bars.
 func (m *Model) dashQueueSummary(w int) string {
-	counts := CountByState(m.tasks)
+	counts := control.CountByState(m.tasks)
 	order := []string{"open", "in-progress", "needs-fix", "blocked", "done"}
 
 	max := 1
@@ -74,7 +75,7 @@ func (m *Model) dashLoopStatus(w int) string {
 		b.WriteString(m.theme.Dim.Render("Current: —") + "\n")
 	}
 
-	done := CountByState(m.tasks)["done"]
+	done := control.CountByState(m.tasks)["done"]
 	fmt.Fprintf(&b, "Tasks done: %d\n", done)
 
 	if next, ok := m.nextTask(); ok {
@@ -93,7 +94,7 @@ func (m *Model) dashActivity(w, rows int) string {
 
 	recent := append([]storage.Task(nil), m.tasks...)
 	sort.SliceStable(recent, func(i, j int) bool {
-		return taskTimestamp(recent[i]).After(taskTimestamp(recent[j]))
+		return control.TaskTimestamp(recent[i]).After(control.TaskTimestamp(recent[j]))
 	})
 	if len(recent) > 20 {
 		recent = recent[:20]
@@ -108,7 +109,7 @@ func (m *Model) dashActivity(w, rows int) string {
 			t.ID,
 			st.Render(m.theme.icon(StateIcon(t.State))),
 			st.Render(t.State),
-			m.theme.Dim.Render(timeAgo(taskTimestamp(t))),
+			m.theme.Dim.Render(timeAgo(control.TaskTimestamp(t))),
 			truncate(t.Description, descW),
 		)
 	}

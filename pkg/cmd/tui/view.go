@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/futureboard-dev/colony/pkg/control"
 )
 
 // Frame chrome heights.
@@ -245,7 +246,7 @@ type storageTaskRef struct {
 
 // selectedTask returns the task at the queue cursor, if any.
 func (m *Model) selectedTask() (storageTaskRef, bool) {
-	tasks := Apply(m.tasks, m.queue)
+	tasks := control.Apply(m.tasks, m.queue)
 	if len(tasks) == 0 || m.cursor >= len(tasks) {
 		return storageTaskRef{}, false
 	}
@@ -261,7 +262,7 @@ func (m *Model) loopState() (string, int) {
 	if m.opts.ColonyDir == "" {
 		return "idle", 0
 	}
-	return LoopState(m.opts.ColonyDir)
+	return control.LoopState(m.opts.ColonyDir)
 }
 
 func or(a, b string) string {

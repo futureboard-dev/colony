@@ -1,4 +1,4 @@
-package tui
+package control
 
 import (
 	"bufio"
@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-// loopLogFile is the log the watch daemon appends to. Following it is how the
+// LoopLogFile is the log the watch daemon appends to. Following it is how the
 // TUI shows output from a loop it did not start itself.
-const loopLogFile = "loop.log"
+const LoopLogFile = "loop.log"
 
 // logTailBacklogBytes bounds how much of an existing log is replayed when the
 // TUI attaches, so a long-lived daemon log does not flood the buffer.
@@ -80,7 +80,7 @@ func (t *LogTailer) poll() {
 	switch {
 	case !t.seeded:
 		t.seeded = true
-		t.offset = maxInt64(0, size-logTailBacklogBytes)
+		t.offset = max(0, size-logTailBacklogBytes)
 		t.partial = t.offset > 0
 	case size < t.offset:
 		t.offset, t.partial = 0, false

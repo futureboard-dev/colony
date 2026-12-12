@@ -35,17 +35,6 @@ func humanDuration(d time.Duration) string {
 	return fmt.Sprintf("%dm%02ds", int(d.Minutes()), int(d.Seconds())%60)
 }
 
-// sessionDuration returns a session's elapsed time, using now for live runs.
-func sessionDuration(startedAt time.Time, finishedAt *time.Time) time.Duration {
-	if finishedAt != nil {
-		return finishedAt.Sub(startedAt)
-	}
-	if startedAt.IsZero() {
-		return 0
-	}
-	return time.Since(startedAt)
-}
-
 // wrapText soft-wraps a paragraph to a width, preserving existing newlines.
 func wrapText(s string, w int) []string {
 	if w <= 0 {

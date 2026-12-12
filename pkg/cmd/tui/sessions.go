@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/lipgloss"
+	"github.com/futureboard-dev/colony/pkg/control"
 	"github.com/futureboard-dev/colony/pkg/storage"
 )
 
@@ -37,7 +38,7 @@ func (m *Model) renderSessions(w, h int) string {
 // session list — table, detail pane, and cursor bounds — reads through this so
 // the cursor always indexes the same slice the user sees.
 func (m *Model) filteredSessions() []storage.Session {
-	return ApplySessions(m.sessions, m.sessFilt)
+	return control.ApplySessions(m.sessions, m.sessFilt)
 }
 
 // sessionFilterBar renders the session filters and the key that cycles each.
@@ -95,7 +96,7 @@ func (m *Model) sessionTable(sessions []storage.Session, w, rows int) string {
 		icon, style := m.sessionBadge(s.Status)
 		row := fmt.Sprintf(" %s %-32s %s %-10s %-9s %-12s %s",
 			marker, truncate(s.ID, 32), icon, s.Status,
-			humanDuration(sessionDuration(s.StartedAt, s.FinishedAt)),
+			humanDuration(control.SessionDuration(s.StartedAt, s.FinishedAt)),
 			truncate(or(s.TaskID, "—"), 12),
 			timeAgo(s.StartedAt))
 
@@ -136,7 +137,7 @@ func (m *Model) sessionDetail(sessions []storage.Session, w, rows int) string {
 	}
 	fmt.Fprintf(&b, " %s\n\n", m.theme.Dim.Render(fmt.Sprintf(
 		"Duration: %s   Started: %s   Finished: %s",
-		humanDuration(sessionDuration(s.StartedAt, s.FinishedAt)),
+		humanDuration(control.SessionDuration(s.StartedAt, s.FinishedAt)),
 		s.StartedAt.Format("2006-01-02 15:04:05"), finished)))
 
 	b.WriteString(m.theme.Subtitle.Render(" Step timeline:") + "\n")

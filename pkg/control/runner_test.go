@@ -1,4 +1,4 @@
-package tui
+package control
 
 import (
 	"os"
@@ -112,7 +112,7 @@ func TestRunnerSignalWithoutProcess(t *testing.T) {
 
 func TestStopSentinelLifecycle(t *testing.T) {
 	dir := t.TempDir()
-	sentinel := filepath.Join(dir, loopStopFile)
+	sentinel := filepath.Join(dir, LoopStopFile)
 
 	if err := WriteStopSentinel(dir); err != nil {
 		t.Fatalf("write sentinel: %v", err)
@@ -134,8 +134,8 @@ func TestStopSentinelLifecycle(t *testing.T) {
 func TestStopSentinelPathMatchesCLI(t *testing.T) {
 	// `colony loop stop` writes .colony/loop.stop; the TUI must use the same
 	// name or a TUI stop will not be seen by a CLI-started loop.
-	if loopStopFile != "loop.stop" {
-		t.Errorf("sentinel name = %q, want \"loop.stop\"", loopStopFile)
+	if LoopStopFile != "loop.stop" {
+		t.Errorf("sentinel name = %q, want \"loop.stop\"", LoopStopFile)
 	}
 }
 
@@ -148,7 +148,7 @@ func TestKillLoopReportsMissingAndStalePid(t *testing.T) {
 
 	// A PID that cannot be running: write one and confirm it is reported stale
 	// rather than signalled.
-	pidPath := filepath.Join(dir, loopPidFile)
+	pidPath := filepath.Join(dir, LoopPidFile)
 	if err := os.WriteFile(pidPath, []byte("21474836\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestKillLoopReportsMissingAndStalePid(t *testing.T) {
 }
 
 func TestColonyBinaryResolves(t *testing.T) {
-	if colonyBinary() == "" {
-		t.Error("colonyBinary must never return an empty path")
+	if ColonyBinary() == "" {
+		t.Error("ColonyBinary must never return an empty path")
 	}
 }

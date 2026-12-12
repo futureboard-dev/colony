@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/futureboard-dev/colony/pkg/control"
 )
 
 func TestTaskActionsMutateStore(t *testing.T) {
@@ -52,7 +54,7 @@ func focusTask(t *testing.T, m *Model, id, state string) {
 			}
 		}
 	}
-	for i, task := range Apply(m.tasks, m.queue) {
+	for i, task := range control.Apply(m.tasks, m.queue) {
 		if task.ID == id {
 			m.cursor = i
 			return

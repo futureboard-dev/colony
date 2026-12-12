@@ -1,4 +1,4 @@
-package tui
+package control
 
 import (
 	"errors"
@@ -10,8 +10,8 @@ import (
 	"syscall"
 )
 
-// loopPidFile is the shared name for the loop PID file.
-const loopPidFile = "loop.pid"
+// LoopPidFile is the shared name for the loop PID file.
+const LoopPidFile = "loop.pid"
 
 // tuiLockFile is the lock file guarding against multiple TUI instances.
 const tuiLockFile = "tui.lock"
@@ -23,7 +23,7 @@ var ErrTUIRunning = errors.New("another TUI instance is running (found tui.lock)
 // running (alive PID), stale (dead PID present), or crashed (dead PID w/o
 // sentinel handled by caller). Returns a normalized label plus the PID.
 func LoopState(colonyDir string) (label string, pid int) {
-	pidPath := filepath.Join(colonyDir, loopPidFile)
+	pidPath := filepath.Join(colonyDir, LoopPidFile)
 	pid = pidFromFile(pidPath)
 	if pid == 0 {
 		return "idle", 0
@@ -70,7 +70,7 @@ func pidFromFile(path string) int {
 // RecoverStalePid removes a stale PID file (a dead PID) so the loop may be
 // started afresh. Returns true if a stale file was removed.
 func RecoverStalePid(colonyDir string) (recovered bool) {
-	pidPath := filepath.Join(colonyDir, loopPidFile)
+	pidPath := filepath.Join(colonyDir, LoopPidFile)
 	pid := pidFromFile(pidPath)
 	if pid == 0 {
 		return false // no PID file at all

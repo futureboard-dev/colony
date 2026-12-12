@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/futureboard-dev/colony/pkg/config"
+	"github.com/futureboard-dev/colony/pkg/control"
 	"github.com/futureboard-dev/colony/pkg/fix"
 )
 
@@ -31,7 +32,7 @@ func stubFixPicker(t *testing.T, tools []fix.Tool) {
 
 // fillRequired fills in whatever a command needs to pass buildArgv, so
 // pressing enter reaches the fix picker instead of an inline form error.
-func fillRequired(m *Model, spec cmdSpec) {
+func fillRequired(m *Model, spec control.CommandSpec) {
 	for i, f := range spec.Flags {
 		if f.Name == "lang" {
 			m.palette.values[i] = "go"

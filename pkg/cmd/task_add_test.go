@@ -141,7 +141,12 @@ func TestTaskAdd_MultiFileFlag(t *testing.T) {
 	}
 
 	task := tasks[0]
-	expectedSpecPath := filepath.Join(dir, ".colony", "specs", task.ID, "TASK.md")
+	// The project root is symlink-resolved (macOS temp dirs live under /var -> /private/var).
+	resolvedDir, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	expectedSpecPath := filepath.Join(resolvedDir, ".colony", "specs", task.ID, "TASK.md")
 	if task.SpecPath != expectedSpecPath {
 		t.Errorf("expected combined spec_path %q, got %q", expectedSpecPath, task.SpecPath)
 	}

@@ -1,4 +1,4 @@
-package tui
+package control
 
 import (
 	"bufio"
@@ -12,24 +12,12 @@ import (
 	"syscall"
 )
 
-// loopStopFile is the sentinel `colony loop` polls to stop after the current
+// LoopStopFile is the sentinel `colony loop` polls to stop after the current
 // task. It must match the path written by `colony loop stop`.
-const loopStopFile = "loop.stop"
-
-// outputLineMsg carries one line of child-process output into the update loop.
-type outputLineMsg struct{ line string }
-
-// logLineMsg carries one line tailed from .colony/loop.log.
-type logLineMsg struct{ line string }
-
-// processExitedMsg reports that the running child finished.
-type processExitedMsg struct {
-	label string
-	err   error
-}
+const LoopStopFile = "loop.stop"
 
 // Runner owns at most one child process and funnels its merged stdout/stderr
-// into a channel the TUI drains one line at a time.
+// into a channel its owner drains one line at a time.
 type Runner struct {
 	mu    sync.Mutex
 	cmd   *exec.Cmd
@@ -170,14 +158,14 @@ func WriteStopSentinel(colonyDir string) error {
 	if err := os.MkdirAll(colonyDir, 0755); err != nil {
 		return fmt.Errorf("create colony dir: %w", err)
 	}
-	return os.WriteFile(filepath.Join(colonyDir, loopStopFile), nil, 0644)
+	return os.WriteFile(filepath.Join(colonyDir, LoopStopFile), nil, 0644)
 }
 
 // ClearStopSentinel removes a leftover stop sentinel so the next start is not
 // halted immediately by the previous stop.
 func ClearStopSentinel(colonyDir string) {
 	if colonyDir != "" {
-		_ = os.Remove(filepath.Join(colonyDir, loopStopFile))
+		_ = os.Remove(filepath.Join(colonyDir, LoopStopFile))
 	}
 }
 
@@ -187,7 +175,7 @@ func KillLoop(colonyDir string) error {
 	if colonyDir == "" {
 		return errors.New("colony directory unknown")
 	}
-	pid := pidFromFile(filepath.Join(colonyDir, loopPidFile))
+	pid := pidFromFile(filepath.Join(colonyDir, LoopPidFile))
 	if pid == 0 {
 		return errors.New("no loop.pid file — is the loop running?")
 	}
@@ -204,9 +192,9 @@ func KillLoop(colonyDir string) error {
 	return proc.Signal(syscall.SIGTERM)
 }
 
-// colonyBinary resolves the running colony executable so spawned children are
+// ColonyBinary resolves the running colony executable so spawned children are
 // the same build as the TUI, falling back to $PATH lookup.
-func colonyBinary() string {
+func ColonyBinary() string {
 	if exe, err := os.Executable(); err == nil {
 		if resolved, err := filepath.EvalSymlinks(exe); err == nil {
 			return resolved

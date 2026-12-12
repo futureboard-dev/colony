@@ -3,6 +3,8 @@ package tui
 import (
 	"strings"
 	"testing"
+
+	"github.com/futureboard-dev/colony/pkg/control"
 )
 
 func TestRingBufferWindow(t *testing.T) {
@@ -83,7 +85,7 @@ func TestLiveOutputClearResetsScroll(t *testing.T) {
 func TestTailedLogLinesFeedTheBuffer(t *testing.T) {
 	m := newTestModel(t, ViewLiveOutput, sampleStore())
 	m.opts.ColonyDir = t.TempDir()
-	m.tailer = NewLogTailer(m.opts.ColonyDir + "/" + loopLogFile)
+	m.tailer = control.NewLogTailer(m.opts.ColonyDir + "/" + control.LoopLogFile)
 
 	m.Update(logLineMsg{line: "from the daemon log"})
 	if m.output.Len() != 1 {
