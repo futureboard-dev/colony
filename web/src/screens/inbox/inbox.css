@@ -1,0 +1,420 @@
+.inbox {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+.inbox .top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px;
+}
+.inbox .divider {
+  overflow: hidden;
+  color: var(--fg-dim);
+  white-space: nowrap;
+}
+.inbox .divider .label {
+  color: var(--fg);
+}
+.inbox .empty,
+.inbox [role="status"] {
+  color: var(--fg-dim);
+  font-size: 12px;
+}
+.inbox .error {
+  color: var(--alarm-text);
+}
+.inbox .chevron {
+  color: var(--accent);
+}
+
+/* needs you */
+.needs-you {
+  display: flex;
+  flex: 3 1 520px;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+.needs-you .id {
+  font-weight: 700;
+}
+.needs-you .meta {
+  color: var(--fg-dim);
+  font-size: 12px;
+}
+.blocked-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--alarm-line);
+  background: var(--alarm-bg);
+}
+.blocked-card header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: baseline;
+}
+.blocked-card .meta {
+  margin-left: auto;
+}
+.blocked-card .chip {
+  padding: 0 8px;
+  background: var(--alarm);
+  color: var(--bg);
+  font-weight: 700;
+  letter-spacing: 2px;
+  animation: panic 0.9s steps(1) infinite;
+}
+.diagnosis {
+  padding-left: 12px;
+  border-left: 2px solid var(--alarm-line);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.diagnosis .comment {
+  color: var(--fg-dim);
+}
+.diagnosis p + .comment {
+  margin-top: 4px;
+}
+.diagnosis button {
+  margin-left: 12px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+}
+.diagnosis button:disabled {
+  color: var(--fg-dim);
+}
+.diagnosis .output {
+  display: -webkit-box;
+  overflow: hidden;
+  white-space: pre-wrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.blocked-card .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: 12px;
+}
+.blocked-card .actions button,
+.inline-form button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--line-2);
+  background: transparent;
+}
+.blocked-card .actions .primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+}
+.blocked-card .actions button:last-child {
+  color: var(--fg-dim);
+}
+.blocked-card .actions button:disabled,
+.inline-form button:disabled {
+  border-color: var(--line-2);
+  background: transparent;
+  color: var(--fg-dim);
+  cursor: default;
+}
+.inline-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+}
+.inline-form label {
+  color: var(--fg-dim);
+}
+.inline-form input,
+.inline-form select {
+  min-width: 0;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 0;
+  background: var(--bg-raised);
+}
+.inline-form input {
+  flex: 1 1 160px;
+}
+.ready-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 16px;
+  border: 1px solid var(--ok-line);
+  background: var(--ok-bg);
+}
+.ready-card .ready {
+  color: var(--ok);
+  font-weight: 700;
+}
+.ready-card .review {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  margin-left: auto;
+  padding: 8px 14px;
+  border: 1px solid var(--ok-line);
+  color: var(--ok);
+  font-size: 12px;
+}
+
+/* hive */
+.hive {
+  display: flex;
+  flex: 2 1 320px;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.hive .rows {
+  padding: 4px 0 6px;
+}
+.hive .row {
+  position: relative; /* places the tip */
+  display: flex;
+  gap: 3px;
+}
+.hive .row + .row {
+  margin-top: -7px;
+}
+.hive .row:nth-child(even) {
+  padding-left: 18px;
+}
+/* Only the hexagon takes the pointer: the boxes of two rows overlap. */
+.hive .cell {
+  flex: none;
+  pointer-events: none;
+}
+.hive .glow {
+  display: block;
+}
+.hive .glow.blocked {
+  /* A box-shadow would be cut off by the hexagon's clip-path. */
+  filter: drop-shadow(0 0 6px var(--alarm));
+}
+.hive .hex {
+  display: block;
+  width: 34px;
+  height: 39px;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  pointer-events: auto;
+}
+.hive .hex.done {
+  background: var(--ok);
+  opacity: 0.5;
+}
+.hive .hex.working {
+  background: var(--accent);
+  animation: dot 2s ease-in-out infinite;
+}
+.hive .hex.blocked {
+  background: var(--alarm);
+  animation: panic 0.9s steps(1) infinite;
+}
+.hive .hex.paused {
+  background: var(--paused);
+}
+.hive .hex.queued {
+  background: var(--queued);
+}
+.hive .tip {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 1;
+  display: none;
+  max-width: 100%;
+  padding: 2px 8px;
+  overflow: hidden;
+  border: 1px solid var(--line-2);
+  background: var(--bg-raised);
+  color: var(--fg);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hive .cell:hover .tip,
+.hive .cell:focus-visible .tip {
+  display: block;
+}
+.hive .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+.hive .swatch.done {
+  color: var(--ok);
+}
+.hive .swatch.working {
+  color: var(--accent);
+}
+.hive .swatch.blocked {
+  color: var(--alarm);
+}
+.hive .swatch.paused {
+  color: var(--paused);
+}
+.hive .swatch.queued {
+  color: var(--line-2);
+}
+
+/* agents */
+.lanes {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.lanes .lane {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  white-space: nowrap;
+}
+.lanes .name,
+.lanes .status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lanes .name {
+  flex: 0 0 90px;
+  color: var(--fg-dim);
+}
+.lanes .status {
+  flex: 0 1 200px;
+  text-align: right;
+}
+/* Where the track does not fit, its oldest end is cut off. */
+.lanes .track {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--track);
+  letter-spacing: -1px;
+}
+.lanes .track > span {
+  flex: none;
+}
+.lanes .axis {
+  color: var(--fg-dim);
+}
+.lanes .legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  margin-top: 4px;
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+.lanes .build,
+.lanes .accent {
+  color: var(--accent);
+}
+.lanes .ok {
+  color: var(--ok);
+}
+.lanes .fail,
+.lanes .alarm {
+  color: var(--alarm);
+}
+.lanes .review {
+  color: var(--review);
+}
+.lanes .paused {
+  color: var(--paused);
+}
+.lanes .dim {
+  color: var(--fg-dim);
+}
+
+/* log and prompt */
+.inbox .bottom {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.log-tail {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.log-tail .caption {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 4px;
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+.log-tail .line {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
+.log-tail .time {
+  color: var(--fg-faint);
+}
+.log-tail .live,
+.log-tail .accent {
+  color: var(--accent);
+}
+.log-tail .alarm {
+  color: var(--alarm);
+}
+.log-tail .ok {
+  color: var(--ok);
+}
+.log-tail .review {
+  color: var(--review);
+}
+.log-tail .dim {
+  color: var(--fg-dim);
+}
+.inbox-prompt {
+  margin-top: 14px;
+}
+.inbox-prompt .box {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 14px;
+  border: 1px solid var(--line-2);
+  background: var(--bg-raised);
+}
+.inbox-prompt .box:focus-within {
+  border-color: var(--accent);
+}
+.inbox-prompt input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  outline: none;
+}
+.inbox-prompt .keycap {
+  padding: 0 5px;
+  border: 1px solid var(--line-2);
+  border-bottom-width: 2px;
+  font-size: 11px;
+}
+.inbox-prompt .hidden-label {
+  position: absolute;
+  left: -9999px;
+}

@@ -1,3 +1,4 @@
+import { Inbox } from "../screens/inbox/Inbox";
 import type { Route, ScreenProps } from "./router";
 import { needsYou } from "./state";
 
@@ -11,7 +12,7 @@ function Stub(_: ScreenProps) {
  * its own line, or adds a line.
  */
 export const routes: Route[] = [
-  { path: "/inbox", component: Stub, nav: { label: "inbox", useCount: (s) => (s ? needsYou(s).length : undefined) } },
+  { path: "/inbox", component: Inbox, nav: { label: "inbox", useCount: (s) => (s ? needsYou(s).length : undefined) } },
   { path: "/specs/:slug?", component: Stub, nav: { label: "specs" } },
   { path: "/running/:group?", component: Stub, nav: { label: "running", useCount: (s) => s?.counts.agents } },
   { path: "/history", component: Stub, nav: { label: "history" } },
