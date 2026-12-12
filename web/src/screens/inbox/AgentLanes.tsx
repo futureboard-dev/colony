@@ -1,4 +1,5 @@
 import type { State, Task } from "../../app/types";
+import { agentHref } from "../agents/openAgent";
 import {
   laneName,
   laneStatus,
@@ -85,7 +86,7 @@ function LaneRow({ lane, span, task }: { lane: Lane; span: Span; task: Task | un
   const id = lane.session.task_id;
   if (!id) return <div className="lane">{content}</div>;
   return (
-    <a className="lane" href={`#/agent/${encodeURIComponent(id)}`}>
+    <a className="lane" href={agentHref(id)}>
       {content}
     </a>
   );

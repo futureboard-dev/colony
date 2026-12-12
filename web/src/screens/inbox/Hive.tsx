@@ -1,5 +1,6 @@
 import { shortId } from "../../app/state";
 import type { State, Task } from "../../app/types";
+import { agentHref } from "../agents/openAgent";
 import { Divider } from "./Divider";
 import { cellState, hiveTasks, taskHref, taskTitle, type CellState } from "./tasks";
 
@@ -49,8 +50,11 @@ export function Hive({ state }: { state: State }) {
 function Cell({ task }: { task: Task }) {
   const state = cellState(task);
   const tip = `${shortId(task.id)} · ${taskTitle(task)}`;
+  // Only a task that an agent holds has a pane to look at.
+  const hasAgent = state === "working" || state === "paused";
+  const href = hasAgent ? agentHref(task.id) : taskHref(task.id);
   return (
-    <a className="cell" href={taskHref(task.id)} aria-label={`${tip} · ${state}`}>
+    <a className="cell" href={href} aria-label={`${tip} · ${state}`}>
       <span className={`glow ${state}`}>
         <span className={`hex ${state}`} />
       </span>

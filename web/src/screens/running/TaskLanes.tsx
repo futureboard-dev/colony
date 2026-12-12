@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { api } from "../../app/api";
 import type { Session, Step, Task } from "../../app/types";
+import { agentHref } from "../agents/openAgent";
 import { usePolled } from "../history/usePolled";
 import { laneName, laneStatus, spanOf, visibleSessions, type Lane } from "../inbox/lanes";
 import { Lanes } from "./Lanes";
@@ -22,7 +23,7 @@ export function TaskLanes({ tasks }: { tasks: Task[] }) {
             return {
               lane,
               name: laneName(lane.session),
-              href: `#/agent/${encodeURIComponent(id)}`,
+              href: agentHref(id),
               ...laneStatus(lane, task),
             };
           })}

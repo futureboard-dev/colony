@@ -1,3 +1,4 @@
+import { AgentPane } from "../screens/agents/AgentPane";
 import { History } from "../screens/history/History";
 import { Inbox } from "../screens/inbox/Inbox";
 import { Running } from "../screens/running/Running";
@@ -16,4 +17,5 @@ export const routes: Route[] = [
   { path: "/running/:group?", component: Running, nav: { label: "running", useCount: (s) => s?.counts.agents } },
   { path: "/history", component: History, nav: { label: "history" } },
   { path: "/task/:id", component: TaskDrawer, overlay: true },
+  { path: "/agent/:id", component: AgentPane, overlay: true },
 ];

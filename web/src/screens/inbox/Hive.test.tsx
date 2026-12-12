@@ -48,6 +48,16 @@ describe("Hive", () => {
     expect(cell.querySelector(".tip")?.textContent).toBe("T-040 · rate limit middleware");
   });
 
+  it.each([
+    ["running", "#/agent/T-040"],
+    ["paused", "#/agent/T-040"],
+    ["blocked", "#/task/T-040"],
+    ["done", "#/task/T-040"],
+  ])("opens the agent's pane only while there is an agent: %s", (state, href) => {
+    render(<Hive state={makeState([makeTask({ state })])} />);
+    expect(screen.getByRole("link").getAttribute("href")).toBe(href);
+  });
+
   it("shows the most recently active group, in creation order", () => {
     const old = makeTask({ id: "old", group_id: "a", updated_at: "2026-12-02T00:00:00Z" });
     const second = makeTask({ id: "2", group_id: "b", created_at: "2026-12-04T00:00:00Z" });

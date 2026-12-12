@@ -1,5 +1,6 @@
 import { shortId } from "../../app/state";
 import type { Task } from "../../app/types";
+import { agentHref } from "../agents/openAgent";
 import { cellState, taskHref, taskTitle } from "../inbox/tasks";
 import { layoutGraph, NODE_HEIGHT, NODE_WIDTH, type GraphNode } from "./graph";
 
@@ -43,7 +44,7 @@ function Node({ node: { task, x, y } }: { node: GraphNode }) {
   const name = `${shortId(task.id)} · ${title}`;
   // Only a task that an agent holds has a pane to look at.
   const hasAgent = state === "working" || state === "paused";
-  const href = hasAgent ? `#/agent/${encodeURIComponent(task.id)}` : taskHref(task.id);
+  const href = hasAgent ? agentHref(task.id) : taskHref(task.id);
   return (
     <a href={href} className={`node ${state}`} aria-label={`${name} · ${task.state}`}>
       <title>{name}</title>
