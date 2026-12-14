@@ -20,7 +20,7 @@ export function Split({ parts, queue, disabled, onSplit }: Props) {
     return (
       <section className="split" data-stage="split" aria-label="Split">
         <Divider label="split preview"> · not split</Divider>
-        <p className="dim">queue + loop builds a spec in parts. craft and swarm take it whole.</p>
+        <p className="dim">optional: queue + loop builds the parts one by one, or the whole spec if it is not split.</p>
         <button type="button" disabled={disabled} onClick={() => onSplit(false)}>
           split into parts
         </button>

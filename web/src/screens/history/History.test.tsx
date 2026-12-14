@@ -115,7 +115,9 @@ describe("step timeline", () => {
   it("shows the steps of the selected session and opens their output", async () => {
     show(SESSIONS, { [STEPS]: { steps } });
     await select();
-    const gate = await screen.findByRole("button", { name: /gate/ });
+    // Only among the steps: a session is called retry-gate-1.
+    const timeline = within(await screen.findByRole("region", { name: "steps" }));
+    const gate = await timeline.findByRole("button", { name: /gate/ });
     expect(gate.textContent).toContain("✗ REJECTED");
     expect(gate.querySelector(".badge.alarm")).toBeTruthy();
     expect(screen.getByRole("button", { name: /builder/ }).textContent).toContain("✓ APPROVED2m00s");

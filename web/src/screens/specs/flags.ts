@@ -50,7 +50,7 @@ export const LOOP_FLAGS: Flag[] = [
 export const MODES: Record<Mode, { label: string; summary: string; flags: Flag[] }> = {
   queue: {
     label: "queue + loop",
-    summary: "parts in dep order",
+    summary: "parts in dep order, or the whole spec",
     flags: [...GROUP_FLAGS, ...LOOP_FLAGS],
   },
   craft: {

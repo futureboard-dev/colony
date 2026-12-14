@@ -34,6 +34,20 @@ describe("queueStatus", () => {
     const tasks = [makeTask({ group_id: "old" }), makeTask({ group_id: "new", state: "done" })];
     expect(queueStatus(makeState(tasks, { groups }), "auth").label).toBe("built");
   });
+
+  it("finds a spec queued whole, unless its parts were queued later", () => {
+    const whole = makeTask({
+      spec_path: "/p/.colony/specs/auth/TASK.md",
+      created_at: "2026-12-12T09:00:00Z",
+    });
+    expect(queueStatus(makeState([whole]), "auth").label).toBe("queued · 0/1 done");
+    expect(queueStatus(makeState([whole]), "oauth").label).toBe("not queued");
+    const tasks = [whole, makeTask({ group_id: "g", state: "done" })];
+    const label = (created_at: string) =>
+      queueStatus(makeState(tasks, { groups: [group("g", "auth", created_at)] }), "auth").label;
+    expect(label("2026-12-12T08:00:00Z")).toBe("queued · 0/1 done");
+    expect(label("2026-12-12T10:00:00Z")).toBe("built");
+  });
 });
 
 describe("latestLang", () => {

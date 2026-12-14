@@ -34,6 +34,7 @@ export function Launch({ slug, hasTask, parts, disabled }: Props) {
   const [mode, setMode] = useState<Mode>("queue");
   const [edited, setEdited] = useState<Values>({});
   const [editing, setEditing] = useState(false);
+  const [queueing, setQueueing] = useState(false);
   const [startingLoop, setStartingLoop] = useState(false);
   const [loopError, setLoopError] = useState<string | null>(null);
   const { job, busy, error, start } = useJob((ended) => {
@@ -63,11 +64,28 @@ export function Launch({ slug, hasTask, parts, disabled }: Props) {
     }
   }
 
+  /** Queues TASK.md as one task, for a spec that is not split. */
+  async function queueWhole() {
+    setQueueing(true);
+    try {
+      const { lang, base } = fieldsFor(GROUP_FLAGS, values);
+      // The description names the task and its branch.
+      const body = { description: slug, spec_path: `${dir}/TASK.md`, lang, base };
+      await api("/api/tasks", { method: "POST", body });
+      await startLoop();
+    } catch (err) {
+      setLoopError(errorText(err));
+    } finally {
+      setQueueing(false);
+    }
+  }
+
   async function launch() {
     setLoopError(null);
     if (mode === "queue") {
       // Queueing a spec twice fails, so only the loop is missing here.
       if (queued) return startLoop();
+      if (parts === 0) return queueWhole();
       const fields = { ...fieldsFor(GROUP_FLAGS, values), group: dir };
       await start({ cmd: "task add --group", fields });
       return;
@@ -80,13 +98,11 @@ export function Launch({ slug, hasTask, parts, disabled }: Props) {
   }
 
   const missing =
-    mode === "queue" && parts === 0
-      ? "split the spec first"
-      : mode !== "queue" && !hasTask
-        ? "this spec has no TASK.md"
-        : !values.lang && !(mode === "queue" && queued)
-          ? "set --lang first"
-          : null;
+    !hasTask && (mode !== "queue" || parts === 0)
+      ? "this spec has no TASK.md"
+      : !values.lang && !(mode === "queue" && queued)
+        ? "set --lang first"
+        : null;
   const problem = loopError ?? error;
   return (
     <section className="launch" data-stage="launch" aria-label="Launch">
@@ -129,14 +145,17 @@ export function Launch({ slug, hasTask, parts, disabled }: Props) {
       {mode === "queue" && queued && (
         <p className="hint">already queued: this only starts the loop</p>
       )}
+      {mode === "queue" && !queued && parts === 0 && hasTask && (
+        <p className="hint">not split: the whole spec is queued as one task</p>
+      )}
       {mode === "queue" && loopRunning && (
-        <p className="hint">a loop is running and will pick the parts up; its flags stay as they are</p>
+        <p className="hint">a loop is running and will pick this up; its flags stay as they are</p>
       )}
       {missing && <p className="hint">{missing}</p>}
       <button
         type="button"
         className="go"
-        disabled={disabled || busy || startingLoop || missing !== null}
+        disabled={disabled || busy || queueing || startingLoop || missing !== null}
         onClick={() => void launch()}
       >
         ❯ launch

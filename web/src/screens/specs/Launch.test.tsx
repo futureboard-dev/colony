@@ -87,6 +87,49 @@ describe("queue + loop", () => {
     await atRunning();
   });
 
+  it("queues TASK.md as one task if the spec is not split", async () => {
+    const { posts } = show(
+      { "POST /api/tasks": { task: makeTask() }, "POST /api/loop/start": { argv: ["loop"] } },
+      { parts: 0 },
+    );
+    fireEvent.click(screen.getByText("[edit flags]"));
+    fireEvent.change(screen.getByLabelText("--base"), { target: { value: "develop" } });
+    fireEvent.click(go());
+    await atRunning();
+    expect(posts()).toEqual([
+      {
+        method: "POST",
+        path: "/api/tasks",
+        body: {
+          description: "rate-limiting",
+          spec_path: `${DIR}/TASK.md`,
+          lang: "go",
+          base: "develop",
+        },
+      },
+      { method: "POST", path: "/api/loop/start", body: { fields: {} } },
+    ]);
+  });
+
+  it("does not start the loop if the whole spec could not be queued", async () => {
+    const { posts } = show({ "POST /api/tasks": refuse(400, "lang is required") }, { parts: 0 });
+    fireEvent.click(go());
+    expect(await screen.findByText("lang is required")).toBeTruthy();
+    expect(posts()).toHaveLength(1);
+    expect(go().disabled).toBe(false);
+  });
+
+  it("does not queue a whole spec twice", async () => {
+    const task = makeTask({ spec_path: `/p/${DIR}/TASK.md` });
+    const { posts } = show(
+      { "POST /api/loop/start": { argv: ["loop"] } },
+      { parts: 0, state: makeState([task]) },
+    );
+    fireEvent.click(go());
+    await atRunning();
+    expect(posts().map((c) => c.path)).toEqual(["/api/loop/start"]);
+  });
+
   it("only starts the loop for a spec that is queued", async () => {
     const group: State["groups"][number] = {
       id: "g",
@@ -141,15 +184,13 @@ describe("craft and swarm", () => {
 });
 
 describe("what is missing", () => {
-  it("needs parts for the queue, but not for craft", () => {
-    show({}, { parts: 0 });
+  it("needs parts or TASK.md for the queue", () => {
+    show({}, { parts: 0, hasTask: false });
     expect(go().disabled).toBe(true);
-    expect(screen.getByText("split the spec first")).toBeTruthy();
-    pick(/craft/);
-    expect(go().disabled).toBe(false);
+    expect(screen.getByText("this spec has no TASK.md")).toBeTruthy();
   });
 
-  it("needs TASK.md for craft, but not for the queue", () => {
+  it("needs TASK.md for craft, but not for a split spec in the queue", () => {
     show({}, { hasTask: false });
     expect(go().disabled).toBe(false);
     pick(/craft/);

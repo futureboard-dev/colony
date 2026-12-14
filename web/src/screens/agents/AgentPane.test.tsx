@@ -289,7 +289,8 @@ describe("paused", () => {
     await act(async () => {});
     const pane = screen.getByRole("dialog", { name: "agent T-040" });
     expect(pane.textContent).toContain("‖ paused");
-    expect(screen.getByRole("banner").textContent).toContain("1 paused");
+    // Not by role: Testing Library also takes the pane's own header for a banner.
+    expect(container.querySelector(".status-line")!.textContent).toContain("1 paused");
     expect(screen.queryByRole("alert")).toBeNull();
     expect(container.querySelector(".panic")).toBeNull();
     expect(pane.querySelector(".dot, .cur")).toBeNull();
