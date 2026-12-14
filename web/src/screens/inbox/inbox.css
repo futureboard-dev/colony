@@ -1,5 +1,6 @@
 .inbox {
   display: flex;
+  flex: 1;
   flex-direction: column;
   gap: 22px;
 }
@@ -354,6 +355,9 @@
 
 /* log and prompt */
 .inbox .bottom {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
   padding-top: 12px;
   border-top: 1px solid var(--line);
   font-size: 12px;
@@ -362,6 +366,14 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+.inbox .log-tail {
+  flex: 1;
+}
+/* Takes the height left on the page; the lines scroll inside it. */
+.inbox .log-tail .lines {
+  flex: 1 0 240px;
+  overflow-y: auto;
 }
 .log-tail .caption {
   display: flex;

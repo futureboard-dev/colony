@@ -2,9 +2,7 @@ import { useEvents, type LogLine } from "../../app/events";
 import { stripAnsi } from "./tasks";
 import { parseLogLine } from "./logLine";
 
-const SHOWN = 5;
-
-/** The last lines of the loop's output, newest first. */
+/** The kept lines of the loop's output, newest first, in a box that scrolls. */
 export function LogTail() {
   const { log, error } = useEvents();
   return (
@@ -22,25 +20,22 @@ export function LogTail() {
           </span>
         )}
       </div>
-      {newest(log).map(({ id, line }) => {
-        const { time, tag, tone, message } = parseLogLine(line);
-        return (
-          <div key={id} className="line" title={message}>
-            {time && <span className="time">{time} </span>}
-            <span className={tone}>{tag.padEnd(6)}</span> {message}
-          </div>
-        );
-      })}
-      {log.length === 0 && <p className="empty">no output yet</p>}
+      <div className="lines">
+        {newest(log).map(({ id, line }) => {
+          const { time, tag, tone, message } = parseLogLine(line);
+          return (
+            <div key={id} className="line" title={message}>
+              {time && <span className="time">{time} </span>}
+              <span className={tone}>{tag.padEnd(6)}</span> {message}
+            </div>
+          );
+        })}
+        {log.length === 0 && <p className="empty">no output yet</p>}
+      </div>
     </section>
   );
 }
 
 function newest(log: LogLine[]): LogLine[] {
-  const lines: LogLine[] = [];
-  for (let i = log.length - 1; i >= 0 && lines.length < SHOWN; i--) {
-    const line = log[i]!;
-    if (stripAnsi(line.line).trim() !== "") lines.push(line);
-  }
-  return lines;
+  return log.filter(({ line }) => stripAnsi(line).trim() !== "").reverse();
 }
