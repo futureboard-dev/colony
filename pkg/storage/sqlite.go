@@ -113,6 +113,7 @@ type Task struct {
 	DependsOn     string // comma-joined task IDs this task depends on, same style as GateOverrides
 	CreatedAt     time.Time
 	UpdatedAt     *time.Time
+	DeletedAt     *time.Time // set once the user deleted the task; the row is kept as history
 }
 
 // TaskFilter controls which tasks to return from QueryTasks.
@@ -120,6 +121,8 @@ type TaskFilter struct {
 	ID      string   // optional — filter by exact task ID
 	States  []string // optional — filter by one or more states
 	GroupID string   // optional — filter by task_groups.id
+	// IncludeDeleted also returns deleted tasks, which are left out by default.
+	IncludeDeleted bool
 }
 
 // TaskGroup represents a set of dependent tasks split from one feature spec
@@ -227,6 +230,7 @@ func Open(dbPath string) (*SQLiteStore, error) {
 		`ALTER TABLE tasks ADD COLUMN block_tool TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE tasks ADD COLUMN block_hint TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE tasks ADD COLUMN block_attempts INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE tasks ADD COLUMN deleted_at DATETIME`,
 	} {
 		if _, err := db.Exec(alter); err != nil &&
 			!strings.Contains(err.Error(), "duplicate column") {

@@ -21,6 +21,7 @@ export interface Task {
   depends_on: string[];
   created_at: string;
   updated_at: string | null;
+  deleted_at: string | null;
 }
 
 export interface Group {
@@ -66,6 +67,8 @@ export interface State {
   loop: { label: "idle" | "running" | "crashed"; pid: number };
   counts: { agents: number; blocked: number; shipped_24h: number };
   tasks: Task[];
+  /** Kept as history only: nothing works on them and they need no attention. */
+  deleted_tasks: Task[];
   groups: Group[];
   /**
    * What the status line shows about the project. The server does not send it

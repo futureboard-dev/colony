@@ -1,3 +1,4 @@
+import { allTasks } from "../../app/state";
 import type { State, Task } from "../../app/types";
 
 /** A task's text in one line. Parts of a group have no description, only a file. */
@@ -73,9 +74,11 @@ export function stripAnsi(text: string): string {
   return text.replace(/\x1b\[[0-9;]*[A-Za-z]/g, "");
 }
 
-export type CellState = "done" | "working" | "blocked" | "paused" | "queued";
+export type CellState = "done" | "working" | "blocked" | "paused" | "queued" | "deleted";
 
 export function cellState(task: Task): CellState {
+  // A finished task has shipped, whether or not it was deleted afterwards.
+  if (task.deleted_at && task.state !== "done") return "deleted";
   switch (task.state) {
     case "done":
     case "blocked":
@@ -88,20 +91,14 @@ export function cellState(task: Task): CellState {
   }
 }
 
-/**
- * The hive's tasks in creation order: those of the group with the latest
- * activity, or every task if no group has any.
- */
-export function hiveTasks(state: State): { name: string; tasks: Task[] } {
-  const byCreation = [...state.tasks].sort(
-    (a, b) => Date.parse(a.created_at) - Date.parse(b.created_at),
-  );
-  let best = { name: "all tasks", tasks: byCreation, active: -Infinity };
-  for (const group of state.groups) {
-    const tasks = byCreation.filter((t) => t.group_id === group.id);
-    if (tasks.length === 0) continue;
-    const active = Math.max(changedAt(group), ...tasks.map(changedAt));
-    if (active > best.active) best = { name: group.name, tasks, active };
-  }
-  return { name: best.name, tasks: best.tasks };
+/** How many days the hive keeps a finished or deleted task after its last change. */
+export const HIVE_DAYS = 30;
+
+/** The hive's tasks in creation order: all live ones and the recent past. */
+export function hiveTasks(state: State, now: number): Task[] {
+  const oldest = now - HIVE_DAYS * 24 * 60 * 60 * 1000;
+  const lastChange = (t: Task) => Math.max(changedAt(t), Date.parse(t.deleted_at ?? t.created_at));
+  return allTasks(state)
+    .filter((t) => (t.state !== "done" && !t.deleted_at) || lastChange(t) >= oldest)
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
 }

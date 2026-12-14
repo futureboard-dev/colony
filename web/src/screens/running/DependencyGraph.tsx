@@ -39,6 +39,7 @@ function Node({ node: { task, x, y } }: { node: GraphNode }) {
     blocked: "✗ blocked",
     paused: "‖ paused",
     queued: `· ${task.state}`, // open, or needs-fix
+    deleted: "– deleted",
   }[state];
   const title = taskTitle(task);
   const name = `${shortId(task.id)} · ${title}`;

@@ -42,7 +42,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     branch        TEXT    NOT NULL DEFAULT '',
     pr_url        TEXT    NOT NULL DEFAULT '',
     created_at    DATETIME NOT NULL,
-    updated_at    DATETIME
+    updated_at    DATETIME,
+    deleted_at    DATETIME
 );
 
 CREATE TABLE IF NOT EXISTS task_groups (

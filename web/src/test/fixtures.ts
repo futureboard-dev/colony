@@ -22,6 +22,7 @@ export function makeTask(overrides: Partial<Task> = {}): Task {
     depends_on: [],
     created_at: "2026-12-12T08:00:00Z",
     updated_at: null,
+    deleted_at: null,
     ...overrides,
   };
 }
@@ -43,6 +44,7 @@ export function makeState(tasks: Task[] = [], overrides: Partial<State> = {}): S
       shipped_24h: tasks.filter((t) => t.state === "done").length,
     },
     tasks,
+    deleted_tasks: [],
     groups: [],
     ...overrides,
   };

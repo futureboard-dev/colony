@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { api } from "../../app/api";
 import { useEvents } from "../../app/events";
-import { shortId } from "../../app/state";
+import { allTasks, shortId } from "../../app/state";
 import type { Session, Task } from "../../app/types";
 import { Divider } from "../inbox/Divider";
 import { taskHref, taskTitle } from "../inbox/tasks";
@@ -43,7 +43,8 @@ export function History() {
   const now = Date.now();
   const shown = applySessions(sessions ?? [], filter, now);
   const selected = shown.find((s) => s.id === selectedId);
-  const taskOf = (id: string) => state?.tasks.find((t) => t.id === id);
+  const tasks = state ? allTasks(state) : [];
+  const taskOf = (id: string) => tasks.find((t) => t.id === id);
   const count = sessions && shown.length < sessions.length ? `${shown.length} of ${sessions.length}` : shown.length;
 
   // Offer only what occurs, plus the current choice.

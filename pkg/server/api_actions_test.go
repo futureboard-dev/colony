@@ -256,6 +256,17 @@ func TestDeleteTask(t *testing.T) {
 	if out := git(t, root, "branch", "--list", "agent/built"); out != "" {
 		t.Errorf("branch still there: %q", out)
 	}
+
+	var state stateJSON
+	ts.getJSON(t, client, "/api/state", http.StatusOK, &state)
+	if len(state.Tasks) != 0 || len(state.Deleted) != 2 || state.Counts.Blocked != 0 {
+		t.Errorf("state after delete: %+v", state)
+	}
+	var detail taskDetailJSON
+	ts.getJSON(t, client, "/api/tasks/built", http.StatusOK, &detail)
+	if detail.Task.DeletedAt == nil {
+		t.Error("deleted task has no deleted_at")
+	}
 }
 
 // git runs a git command in dir and returns its output.

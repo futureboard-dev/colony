@@ -128,6 +128,14 @@ describe("actions", () => {
 });
 
 describe("delete", () => {
+  it("shows a deleted task without actions", async () => {
+    const { writes } = await show({ state: "blocked", deleted_at: "2026-12-12T09:00:00Z" });
+    expect(screen.getByText(/blocked · deleted/)).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /retry|block|mark done|delete/ })).toBeNull();
+    press("r");
+    expect(writes()).toEqual([]);
+  });
+
   it("asks in the page first, and closes when it is done", async () => {
     const confirm = vi.fn();
     vi.stubGlobal("confirm", confirm);

@@ -106,9 +106,9 @@ func TestCountStatusShippedWindow(t *testing.T) {
 	}
 	got := countStatus(snapshot{tasks: []storage.Task{
 		done(time.Minute), done(23 * time.Hour), done(25 * time.Hour), {State: "done"},
-	}}, now)
-	if got.Shipped24h != 2 {
-		t.Errorf("shipped = %d, want 2", got.Shipped24h)
+	}, deleted: []storage.Task{done(time.Minute), {State: "blocked"}}}, now)
+	if got.Shipped24h != 3 || got.Blocked != 0 {
+		t.Errorf("shipped = %d, blocked = %d, want 3 and 0", got.Shipped24h, got.Blocked)
 	}
 }
 

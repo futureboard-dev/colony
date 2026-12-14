@@ -20,8 +20,8 @@ it("throughput24h counts finished tasks per two-hour slot", () => {
     done("2026-12-11T12:00:00Z"), // exactly 24h: outside
     done(null),
     makeTask({ state: "running", updated_at: "2026-12-12T11:59:00Z" }),
-  ]);
-  expect(throughput24h(state, now)).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2]);
+  ], { deleted_tasks: [done("2026-12-12T07:00:00Z")] });
+  expect(throughput24h(state, now)).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2]);
 });
 
 it("shortId cuts a UUID and leaves a short id alone", () => {

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"log/slog"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,10 +17,12 @@ const shippedWindow = 24 * time.Hour
 
 // stateJSON is the body of GET /api/state and of every "state" event.
 type stateJSON struct {
-	Loop   loopJSON    `json:"loop"`
-	Counts countsJSON  `json:"counts"`
-	Tasks  []taskJSON  `json:"tasks"`
-	Groups []groupJSON `json:"groups"`
+	Loop   loopJSON   `json:"loop"`
+	Counts countsJSON `json:"counts"`
+	Tasks  []taskJSON `json:"tasks"`
+	// Deleted holds deleted tasks apart, so that only history views show them.
+	Deleted []taskJSON  `json:"deleted_tasks"`
+	Groups  []groupJSON `json:"groups"`
 }
 
 type loopJSON struct {
@@ -53,6 +56,7 @@ type taskJSON struct {
 	DependsOn      []string   `json:"depends_on"`
 	CreatedAt      time.Time  `json:"created_at"`
 	UpdatedAt      *time.Time `json:"updated_at"`
+	DeletedAt      *time.Time `json:"deleted_at"`
 }
 
 type groupJSON struct {
@@ -125,7 +129,7 @@ func (s *Server) handleState(w http.ResponseWriter, _ *http.Request) {
 
 func (s *Server) handleTask(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
-	tasks, err := s.opts.Store.QueryTasks(storage.TaskFilter{ID: id})
+	tasks, err := s.opts.Store.QueryTasks(storage.TaskFilter{ID: id, IncludeDeleted: true})
 	if err != nil {
 		writeInternalError(w, err)
 		return
@@ -184,15 +188,23 @@ func (s *Server) handleSteps(w http.ResponseWriter, r *http.Request) {
 // snapshot is one read of everything the state body is derived from.
 type snapshot struct {
 	tasks    []storage.Task
+	deleted  []storage.Task
 	groups   []storage.TaskGroup
 	sessions []storage.Session
 }
 
 func (s *Server) readSnapshot() (snapshot, error) {
 	var snap snapshot
-	var err error
-	if snap.tasks, err = s.opts.Store.QueryTasks(storage.TaskFilter{}); err != nil {
+	tasks, err := s.opts.Store.QueryTasks(storage.TaskFilter{IncludeDeleted: true})
+	if err != nil {
 		return snapshot{}, err
+	}
+	for _, t := range tasks {
+		if t.DeletedAt != nil {
+			snap.deleted = append(snap.deleted, t)
+		} else {
+			snap.tasks = append(snap.tasks, t)
+		}
 	}
 	if snap.groups, err = s.opts.Store.QueryGroups(storage.GroupFilter{}); err != nil {
 		return snapshot{}, err
@@ -207,10 +219,11 @@ func (s *Server) readSnapshot() (snapshot, error) {
 func (s *Server) stateBody(snap snapshot, now time.Time) stateJSON {
 	label, pid := control.LoopState(s.opts.ColonyDir)
 	return stateJSON{
-		Loop:   loopJSON{Label: label, PID: pid},
-		Counts: countStatus(snap, now),
-		Tasks:  mapSlice(snap.tasks, toTaskJSON),
-		Groups: mapSlice(snap.groups, toGroupJSON),
+		Loop:    loopJSON{Label: label, PID: pid},
+		Counts:  countStatus(snap, now),
+		Tasks:   mapSlice(snap.tasks, toTaskJSON),
+		Deleted: mapSlice(snap.deleted, toTaskJSON),
+		Groups:  mapSlice(snap.groups, toGroupJSON),
 	}
 }
 
@@ -223,10 +236,13 @@ func countStatus(snap snapshot, now time.Time) countsJSON {
 		}
 	}
 	for _, t := range snap.tasks {
-		switch {
-		case t.State == "blocked":
+		if t.State == "blocked" {
 			c.Blocked++
-		case t.State == "done" && t.UpdatedAt != nil && now.Sub(*t.UpdatedAt) <= shippedWindow:
+		}
+	}
+	// Deleting a task does not undo that it shipped.
+	for _, t := range slices.Concat(snap.tasks, snap.deleted) {
+		if t.State == "done" && t.UpdatedAt != nil && now.Sub(*t.UpdatedAt) <= shippedWindow {
 			c.Shipped24h++
 		}
 	}
@@ -254,6 +270,7 @@ func toTaskJSON(t storage.Task) taskJSON {
 		DependsOn:      splitList(t.DependsOn),
 		CreatedAt:      t.CreatedAt,
 		UpdatedAt:      t.UpdatedAt,
+		DeletedAt:      t.DeletedAt,
 	}
 }
 

@@ -71,6 +71,13 @@ describe("table", () => {
     expect(rows()).toEqual(["loop-1"]);
   });
 
+  it("still names a deleted task", async () => {
+    show();
+    const task = makeTask({ id: "T-2", description: "old work", deleted_at: "2026-12-12T10:00:00Z" });
+    TestEventSource.latest.send("state", makeState([], { deleted_tasks: [task] }));
+    expect(await screen.findByRole("option", { name: "T-2 · old work" })).toBeTruthy();
+  });
+
   it("names the tasks in the filter and links to them", async () => {
     show();
     const link = await screen.findByRole("link", { name: "T-1" });

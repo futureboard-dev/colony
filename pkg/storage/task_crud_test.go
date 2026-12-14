@@ -181,6 +181,28 @@ func TestDeleteTask(t *testing.T) {
 		t.Fatalf("expected 0 tasks after delete, got %d", len(tasks))
 	}
 
+	t.Run("the loop does not pick it up", func(t *testing.T) {
+		if next, err := db.ClaimNextTask(); err != nil || next != nil {
+			t.Errorf("ClaimNextTask = %+v, %v", next, err)
+		}
+		if next, err := db.PickNextOpenTask(); err != nil || next != nil {
+			t.Errorf("PickNextOpenTask = %+v, %v", next, err)
+		}
+	})
+	t.Run("the row is kept with its last state", func(t *testing.T) {
+		// What a loop still working on the task does when it finishes.
+		if err := db.UpdateTaskState("t-del", "done", "late"); err != nil {
+			t.Fatalf("UpdateTaskState: %v", err)
+		}
+		kept, err := db.QueryTasks(TaskFilter{ID: "t-del", IncludeDeleted: true})
+		if err != nil || len(kept) != 1 {
+			t.Fatalf("QueryTasks = %+v, %v", kept, err)
+		}
+		if kept[0].DeletedAt == nil || kept[0].State != "open" || kept[0].Description != "delete me" {
+			t.Errorf("unexpected kept task: %+v", kept[0])
+		}
+	})
+
 	// Deleting a missing id is a no-op, not an error.
 	if err := db.DeleteTask("t-missing"); err != nil {
 		t.Errorf("DeleteTask(missing) returned error: %v", err)

@@ -257,8 +257,9 @@ func (a *actions) setTaskState(t storage.Task, state string) (any, error) {
 	return a.taskResponse(t.ID)
 }
 
-// deleteTask removes a task with its worktree and branch. A failed worktree
-// cleanup does not keep the task; it is reported as a warning.
+// deleteTask takes a task out of the queue, keeping it as history, and removes
+// its worktree and branch. A failed worktree cleanup does not stop the delete;
+// it is reported as a warning.
 func (a *actions) deleteTask(r *http.Request) (any, error) {
 	t, err := a.findTask(r.PathValue("id"))
 	if err != nil {

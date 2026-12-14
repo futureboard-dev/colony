@@ -23,6 +23,7 @@ const ICONS: Record<CellState, string> = {
   blocked: "✗",
   paused: "‖",
   queued: "·",
+  deleted: "–",
 };
 
 /** One task with everything known about it, beside the screen it was opened from. */
@@ -83,7 +84,7 @@ function Drawer({ id, onClose }: { id: string; onClose: () => void }) {
   };
 
   const task = warning === null ? data?.task : undefined;
-  const actions = task
+  const actions = task && !task.deleted_at
     ? [
         { key: "r", verb: "retry", off: task.state === "open", run: () => change("retry") },
         { key: "b", verb: "block", off: task.state === "blocked", run: () => change("block") },
@@ -108,6 +109,7 @@ function Drawer({ id, onClose }: { id: string; onClose: () => void }) {
         {task && (
           <span className={`state ${cellState(task)}`}>
             {ICONS[cellState(task)]} {task.state}
+            {task.deleted_at && " · deleted"}
           </span>
         )}
         <span className="id" title={id}>
@@ -118,7 +120,7 @@ function Drawer({ id, onClose }: { id: string; onClose: () => void }) {
         </button>
         {task && <h1>{taskTitle(task)}</h1>}
       </header>
-      {task && !confirming && (
+      {actions.length > 0 && !confirming && (
         <div className="actions">
           {actions.map(({ key, verb, off, run }) => (
             <button
@@ -202,6 +204,7 @@ function Metadata({ task, group }: { task: Task; group: string | undefined }) {
     ],
     ["created", formatTime(task.created_at)],
     ["updated", task.updated_at && formatTime(task.updated_at)],
+    ["deleted", task.deleted_at && formatTime(task.deleted_at)],
   ];
   return (
     <section aria-label="metadata">
