@@ -79,7 +79,7 @@ describe("graph", () => {
     ]);
     expect(animated).toEqual([
       [[".graph .working .box", ".graph .working .label"], "dot"],
-      [[".graph .blocked .box", ".graph .blocked .label"], "panic"],
+      [[".graph .blocked .box", ".graph .blocked .label"], "strobe"],
     ]);
   });
 });

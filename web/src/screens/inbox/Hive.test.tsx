@@ -29,7 +29,7 @@ describe("Hive", () => {
     const animated = [...css.matchAll(/\.hex\.(\w+) \{[^}]*animation: (\w+)/g)];
     expect(animated.map((m) => [m[1], m[2]])).toEqual([
       ["working", "dot"],
-      ["blocked", "panic"],
+      ["blocked", "strobe"],
     ]);
   });
 

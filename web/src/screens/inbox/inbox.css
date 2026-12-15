@@ -67,7 +67,7 @@
   color: var(--bg);
   font-weight: 700;
   letter-spacing: 2px;
-  animation: panic 0.9s steps(1) infinite;
+  animation: panic var(--panic-cycle) steps(1) infinite;
 }
 .diagnosis {
   padding-left: 12px;
@@ -224,7 +224,7 @@
 }
 .hive .hex.blocked {
   background: var(--alarm);
-  animation: panic 0.9s steps(1) infinite;
+  animation: strobe var(--panic-cycle) steps(1) infinite;
 }
 .hive .hex.paused {
   background: var(--paused);

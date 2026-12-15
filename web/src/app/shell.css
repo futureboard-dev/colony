@@ -42,31 +42,51 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  background: var(--alarm-strip);
-  border-bottom: 1px solid var(--alarm-line);
+  gap: 10px 16px;
+  padding: 10px 16px 18px;
+  /* Ruler ticks along the bottom edge, every fifth one longer. */
+  background:
+    repeating-linear-gradient(90deg, var(--accent) 0 1px, transparent 1px 50px) 0 100% / 100% 9px
+      no-repeat,
+    repeating-linear-gradient(90deg, var(--alarm-line) 0 1px, transparent 1px 10px) 0 100% / 100%
+      5px no-repeat,
+    var(--alarm-strip);
+  border-bottom: 1px solid var(--accent);
   color: var(--alarm-text);
   font-size: 12px;
 }
 .panic-strip .chip {
-  padding: 5px 14px;
+  padding: 13px 14px;
   background: var(--alarm);
   color: var(--bg);
   font-weight: 700;
   letter-spacing: 3px;
 }
-.panic-strip .hazard {
-  width: 72px;
-  height: 10px;
-  background: repeating-linear-gradient(
-    -45deg,
-    var(--alarm) 0 4px,
-    transparent 4px 9px
-  );
+.halt-timer {
+  padding: 3px 10px 5px;
+  border: 2px solid var(--accent);
+  border-radius: 4px;
+  color: var(--accent);
+  font-weight: 700;
+  line-height: 1;
+}
+.halt-timer .caption {
+  display: block;
+  padding-bottom: 3px;
+  border-bottom: 1px solid var(--accent);
+  font-size: 10px;
+}
+.halt-timer .digits {
+  display: block;
+  height: 28px;
+  margin-top: 4px;
+  font-size: 20px;
+  /* Stretched to get the tall, condensed numerals the font does not have. */
+  transform: scaleY(1.4);
+  transform-origin: top;
 }
 .panic-strip a {
   margin-left: auto;
-  padding: 5px 16px;
   color: var(--accent);
 }
 

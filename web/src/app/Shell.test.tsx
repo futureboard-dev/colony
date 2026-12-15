@@ -51,6 +51,19 @@ describe("panic strip", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("times the halt of the task it names", () => {
+    const halted = { ...blockedTask, updated_at: new Date(Date.now() - 61_000).toISOString() };
+    const { container } = renderShell(makeState([halted]));
+    expect(container.querySelector(".halt-timer .digits")?.textContent).toMatch(
+      /^00:01:0\d\.\d{3}$/,
+    );
+  });
+
+  it("has no timer when the time of the halt is unknown", () => {
+    const { container } = renderShell(makeState([blockedTask]));
+    expect(container.querySelector(".halt-timer")).toBeNull();
+  });
+
   it("counts the other blocked tasks", () => {
     const second = makeTask({ id: "T-041", state: "blocked" });
     renderShell(makeState([second, blockedTask]));

@@ -40,14 +40,24 @@ describe("motion", () => {
     return [...style.sheet!.cssRules];
   }
 
-  it("defines the three animations and their classes", () => {
+  it("defines the animations and their classes", () => {
     const names = rules()
       .filter((r) => r instanceof CSSKeyframesRule)
       .map((r) => r.name);
-    expect(names).toEqual(["panic", "dot", "cur"]);
-    for (const name of names) {
+    expect(names).toEqual(["panic", "strobe", "dot", "cur"]);
+    for (const name of ["panic", "dot", "cur"]) {
       expect(baseCss).toMatch(new RegExp(`\\.${name} \\{[^}]*animation: ${name} `));
     }
+  });
+
+  it("blinks at most three times a second", () => {
+    const cycle = sources["./tokens.css"]!.match(/--panic-cycle: ([\d.]+)s/)![1];
+    expect(1 / Number(cycle)).toBeLessThanOrEqual(3);
+    const blinks = Object.values(sources).flatMap(
+      (text) => text.match(/animation: (?:panic|strobe) .*/g) ?? [],
+    );
+    expect(blinks).toHaveLength(4);
+    for (const blink of blinks) expect(blink).toContain("var(--panic-cycle)");
   });
 
   it("stops every animation when the user asks for reduced motion", () => {

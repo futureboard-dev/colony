@@ -59,15 +59,28 @@ button {
   outline: 1px solid var(--accent);
 }
 
-/* Blocked items only. */
+/* Blocked items only, and never buttons. Labels swap colours... */
 @keyframes panic {
+  0%,
+  49% {
+    background: var(--alarm);
+    color: var(--bg);
+  }
+  50%,
+  100% {
+    background: var(--bg);
+    color: var(--alarm);
+  }
+}
+/* ...and shapes go dark. */
+@keyframes strobe {
   0%,
   49% {
     opacity: 1;
   }
   50%,
   100% {
-    opacity: 0.15;
+    opacity: 0.1;
   }
 }
 /* Live dots and working items. */
@@ -92,7 +105,7 @@ button {
   }
 }
 .panic {
-  animation: panic 0.9s steps(1) infinite;
+  animation: panic var(--panic-cycle) steps(1) infinite;
 }
 .dot {
   animation: dot 2s ease-in-out infinite;

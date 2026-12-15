@@ -121,7 +121,7 @@
 }
 .graph .blocked .box,
 .graph .blocked .label {
-  animation: panic 0.9s steps(1) infinite;
+  animation: strobe var(--panic-cycle) steps(1) infinite;
 }
 .graph .blocked .box {
   stroke: var(--alarm);

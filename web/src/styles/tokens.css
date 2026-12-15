@@ -1,4 +1,4 @@
-/* Colours from STYLE.md. This is the only file that may contain hex colours. */
+/* Colours from STYLE.md, and the blink speed. This is the only file that may contain hex colours. */
 :root {
   --bg: #0b0d0e; /* page */
   --bg-raised: #101315; /* status line, prompt, editor chrome */
@@ -26,4 +26,7 @@
   /* Named only in STYLE.md's component table. */
   --alarm-text: #ff6b6b; /* panic strip message */
   --track: #262c31; /* agent lane track */
+
+  /* One blink. Keep above 0.334s: over 3 flashes a second can trigger seizures. */
+  --panic-cycle: 0.34s;
 }

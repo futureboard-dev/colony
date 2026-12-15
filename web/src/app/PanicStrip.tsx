@@ -1,3 +1,4 @@
+import { HaltTimer } from "./HaltTimer";
 import { shortId } from "./state";
 import type { Task } from "./types";
 
@@ -14,7 +15,7 @@ export function PanicStrip({ blocked, onJump }: Props) {
   return (
     <div role="alert" className="panic-strip">
       <span className="chip panic">▲ WARNING</span>
-      <span className="hazard" aria-hidden="true" />
+      {first.updated_at && <HaltTimer since={first.updated_at} />}
       <span>{describe(first, blocked.length - 1)}</span>
       <a href="#/inbox" onClick={() => onJump(first.id)}>
         jump to it ↓
