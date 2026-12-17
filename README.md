@@ -284,6 +284,8 @@ against a project at a time, guarded by a lock file (override with `--force`).
 A local web dashboard for the project, served from the colony binary itself (no
 Node needed).
 
+![The colony web dashboard, inbox screen](docs/images/web-dashboard.png)
+
 ```bash
 colony serve                  # listen on 127.0.0.1:7777
 colony serve --port 8080      # use another port
