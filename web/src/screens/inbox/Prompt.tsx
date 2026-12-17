@@ -21,8 +21,8 @@ interface AskAnswer {
 }
 
 /**
- * Runs a command or opens a task typed by name, asks the AI after "?", and
- * drafts a spec from any other text. Tab completes, ↑↓ pick a completion or
+ * Asks the AI, opens a task typed by id, or runs a command after "/";
+ * "/spec <text>" drafts a spec. Tab completes, ↑↓ pick a completion or
  * walk the history.
  */
 export function Prompt() {
@@ -60,8 +60,9 @@ export function Prompt() {
     // Enter can come before the command list has loaded.
     const list = commands.length ? commands : (await import("../../app/commands")).commands;
     const target = intentOf(input, list, tasks, open);
+    if (target.kind === "empty" || target.kind === "unknown") return;
     if (target.kind === "ask") {
-      if (!target.question || waiting) return;
+      if (waiting) return;
       setHistory(remember(input));
       type("");
       ask(target);
@@ -77,7 +78,7 @@ export function Prompt() {
     setSending(true);
     setError(null);
     try {
-      navigate(`/specs/${await startDraft(input)}`);
+      navigate(`/specs/${await startDraft(target.description)}`);
       setHistory(remember(input));
     } catch (err) {
       setError(errorText(err));
@@ -200,7 +201,7 @@ export function Prompt() {
           aria-describedby={`${id}-hint`}
           autoComplete="off"
           placeholder={
-            conversation ? "? ask a follow-up · esc closes the answers" : "loop, spec, T-039, ? a question… or describe what to build"
+            conversation ? "ask a follow-up · esc closes the answers" : "ask the AI, T-039, or / for commands"
           }
           value={text}
           readOnly={sending}

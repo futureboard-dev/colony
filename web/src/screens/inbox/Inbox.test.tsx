@@ -60,12 +60,12 @@ describe("log tail", () => {
 });
 
 describe("prompt", () => {
-  it("drafts a spec from free text and opens it", async () => {
+  it("drafts a spec from /spec and opens it", async () => {
     const calls = stubApi({
       "GET /api/specs": { specs: [{ slug: "add-rate-limits" }] },
       "POST /api/jobs": { id: "j1" },
     });
-    submit(show(), " Add rate limits ");
+    submit(show(), " /spec Add rate limits ");
     await waitFor(() => expect(window.location.hash).toBe("#/specs/add-rate-limits-2"));
     expect(calls.at(-1)).toEqual({
       method: "POST",
@@ -78,9 +78,9 @@ describe("prompt", () => {
     });
   });
 
-  it("runs a command typed by name instead", async () => {
+  it("runs a command typed after /", async () => {
     const calls = stubApi();
-    submit(show(), "Loop");
+    submit(show(), "/Loop");
     await waitFor(() => expect(window.location.hash).toBe("#/running"));
     expect(calls).toEqual([]);
   });
@@ -98,21 +98,23 @@ describe("prompt", () => {
     stubApi();
     const input = show();
     const hint = () => document.querySelector(".inbox-prompt .hint")?.textContent;
-    expect(hint()).toMatch(/^a command or task id/);
-    fireEvent.change(input, { target: { value: "loop" } });
+    expect(hint()).toMatch(/^ask the AI/);
+    fireEvent.change(input, { target: { value: "/loop" } });
     await waitFor(() => expect(hint()).toBe("↵ opens running · process the task queue there"));
-    fireEvent.change(input, { target: { value: "add rate limits" } });
+    fireEvent.change(input, { target: { value: "/spec add rate limits" } });
     expect(hint()).toBe("↵ drafts a new spec from this text");
+    fireEvent.change(input, { target: { value: "add rate limits" } });
+    expect(hint()).toMatch(/^↵ asks the AI/);
   });
 
   it("completes with tab and picks with the arrows", async () => {
     stubApi();
     const input = show();
-    fireEvent.change(input, { target: { value: "sp" } });
+    fireEvent.change(input, { target: { value: "/sp" } });
     expect(await screen.findAllByRole("option")).toHaveLength(2); // spec, specs
     fireEvent.keyDown(input, { key: "Tab" });
-    expect(input.value).toBe("spec");
-    fireEvent.change(input, { target: { value: "sp" } });
+    expect(input.value).toBe("/spec");
+    fireEvent.change(input, { target: { value: "/sp" } });
     fireEvent.keyDown(input, { key: "ArrowDown" });
     fireEvent.keyDown(input, { key: "ArrowDown" });
     fireEvent.keyDown(input, { key: "Enter" });
@@ -122,14 +124,14 @@ describe("prompt", () => {
   it("recalls earlier entries with the up arrow", async () => {
     stubApi();
     const input = show();
-    submit(input, "loop");
+    submit(input, "/loop");
     await waitFor(() => expect(window.location.hash).toBe("#/running"));
-    submit(input, "history");
+    submit(input, "/history");
     await waitFor(() => expect(window.location.hash).toBe("#/history"));
     fireEvent.keyDown(input, { key: "ArrowUp" });
-    expect(input.value).toBe("history");
+    expect(input.value).toBe("/history");
     fireEvent.keyDown(input, { key: "ArrowUp" });
-    expect(input.value).toBe("loop");
+    expect(input.value).toBe("/loop");
     fireEvent.keyDown(input, { key: "ArrowDown" });
     fireEvent.keyDown(input, { key: "ArrowDown" });
     expect(input.value).toBe("");
@@ -142,7 +144,7 @@ describe("prompt", () => {
       const calls = stubApi({ "POST /api/ask": answer });
       const input = show();
       TestEventSource.latest.send("state", makeState([blockedTask]));
-      submit(input, "? why did it stop");
+      submit(input, "why did it stop");
       expect(await screen.findByText("lint failed on an unused var")).toBeTruthy();
       expect(screen.getByText("crush · deepseek-chat")).toBeTruthy();
       expect(calls.find((c) => c.path === "/api/ask")?.body).toEqual({
@@ -156,9 +158,9 @@ describe("prompt", () => {
     it("sends earlier turns with a follow-up, then closes on esc", async () => {
       const calls = stubApi({ "POST /api/ask": answer });
       const input = show();
-      submit(input, "? anything stuck");
+      submit(input, "anything stuck");
       await screen.findByText(answer.answer);
-      submit(input, "? and then");
+      submit(input, "and then");
       await waitFor(() => expect(calls.filter((c) => c.path === "/api/ask")).toHaveLength(2));
       expect(calls.at(-1)?.body).toEqual({
         question: "and then",
@@ -171,7 +173,7 @@ describe("prompt", () => {
 
     it("shows why there is no answer", async () => {
       stubApi({ "POST /api/ask": refuse(500, "ask: crush not installed") });
-      submit(show(), "? why");
+      submit(show(), "why");
       expect(await screen.findByText("ask: crush not installed")).toBeTruthy();
     });
 
@@ -179,7 +181,7 @@ describe("prompt", () => {
       const calls = stubApi({ "POST /api/ask": answer, "POST /api/tasks/T-039/fix": blockedTask });
       const input = show();
       TestEventSource.latest.send("state", makeState([blockedTask]));
-      submit(input, "? why");
+      submit(input, "why");
       fireEvent.click(await screen.findByRole("button", { name: "send as hint to T-039…" }));
       fireEvent.change(screen.getByLabelText(/hint for T-039/), { target: { value: "remove the unused var" } });
       fireEvent.click(screen.getByRole("button", { name: "send and retry" }));
@@ -192,18 +194,29 @@ describe("prompt", () => {
     });
   });
 
-  it("does nothing on empty text", () => {
+  it("does nothing on empty text or an unknown command", async () => {
     const calls = stubApi();
-    submit(show(), "  ");
+    const input = show();
+    submit(input, "  ");
+    submit(input, "/yo");
+    await screen.findByText("no command /yo · tab completes");
     expect(calls).toEqual([]);
+    expect(input.value).toBe("/yo");
+  });
+
+  it("asks the AI from a slip instead of drafting a spec", async () => {
+    const calls = stubApi({ "POST /api/ask": { answer: "hi", cli: "crush", model: "m" } });
+    submit(show(), "yo");
+    expect(await screen.findByText("hi")).toBeTruthy();
+    expect(calls.some((c) => c.path === "/api/jobs")).toBe(false);
   });
 
   it("keeps the text when the draft cannot start", async () => {
     stubApi({ "GET /api/specs": { specs: [] }, "POST /api/jobs": refuse(409, "busy") });
     const input = show();
-    submit(input, "Add rate limits");
+    submit(input, "/spec Add rate limits");
     expect(await screen.findByText("busy")).toBeTruthy();
-    expect(input.value).toBe("Add rate limits");
+    expect(input.value).toBe("/spec Add rate limits");
     expect(input.readOnly).toBe(false);
   });
 });

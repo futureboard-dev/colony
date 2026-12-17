@@ -526,6 +526,9 @@
 .inbox-prompt .hint.task {
   color: var(--accent);
 }
+.inbox-prompt .hint.unknown {
+  color: var(--alarm-text);
+}
 .inbox-prompt .suggestions {
   display: flex;
   flex-direction: column;
