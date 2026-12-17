@@ -76,4 +76,5 @@ func init() {
 	rootCmd.AddCommand(loopCmd)
 	rootCmd.AddCommand(gateCmd)
 	rootCmd.AddCommand(tuiCmd)
+	rootCmd.AddCommand(serveCmd)
 }

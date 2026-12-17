@@ -136,8 +136,9 @@ func selectClearTasks(store *storage.SQLiteStore, taskID, state string) ([]stora
 	return tasks, nil
 }
 
-// clearTasks removes each task's worktree (best-effort) and deletes its row.
-// Returns the number of task rows successfully deleted. Worktree-removal
+// clearTasks removes each task's worktree (best-effort) and deletes the
+// task, which stays visible as history in the web dashboard. Returns the number
+// of tasks successfully deleted. Worktree-removal
 // failures (e.g. an already-pruned worktree) are reported but not fatal.
 func clearTasks(store *storage.SQLiteStore, root string, tasks []storage.Task) int {
 	projectName := module.ProjectName(root)

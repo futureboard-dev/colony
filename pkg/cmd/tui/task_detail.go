@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/futureboard-dev/colony/pkg/control"
 	"github.com/futureboard-dev/colony/pkg/storage"
 )
 
@@ -135,7 +136,7 @@ func (m *Model) detailSessions(t storageTaskRef, w, rows int) string {
 		icon, style := m.sessionBadge(s.Status)
 		fmt.Fprintf(&b, "  %d. %-34s %s %-10s %s\n",
 			i+1, truncate(s.ID, 34), style.Render(icon), style.Render(s.Status),
-			m.theme.Dim.Render(humanDuration(sessionDuration(s.StartedAt, s.FinishedAt))))
+			m.theme.Dim.Render(humanDuration(control.SessionDuration(s.StartedAt, s.FinishedAt))))
 	}
 	return b.String()
 }

@@ -111,4 +111,11 @@ func TestClearTasks_RemovesRowsAndToleratesMissingWorktree(t *testing.T) {
 	if len(remaining) != 0 {
 		t.Errorf("expected 0 tasks after clear, got %d", len(remaining))
 	}
+	kept, err := store.QueryTasks(storage.TaskFilter{IncludeDeleted: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(kept) != 2 {
+		t.Errorf("expected 2 tasks kept as history, got %d", len(kept))
+	}
 }

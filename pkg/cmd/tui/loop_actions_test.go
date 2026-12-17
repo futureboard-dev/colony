@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/futureboard-dev/colony/pkg/control"
 )
 
 func TestLoopControlStopWritesSentinel(t *testing.T) {
@@ -15,7 +17,7 @@ func TestLoopControlStopWritesSentinel(t *testing.T) {
 
 	m.Update(key("s"))
 
-	if _, err := os.Stat(filepath.Join(dir, loopStopFile)); err != nil {
+	if _, err := os.Stat(filepath.Join(dir, control.LoopStopFile)); err != nil {
 		t.Fatalf("stop key did not write the sentinel: %v", err)
 	}
 	if m.output.Len() == 0 {
@@ -59,7 +61,7 @@ func TestLoopControlParallelOpensLoopForm(t *testing.T) {
 	if m.modal != ModalPalette || m.palette.picking {
 		t.Fatalf("expected the loop form to open, got modal %d picking=%v", m.modal, m.palette.picking)
 	}
-	spec := paletteCommands[m.palette.spec]
+	spec := control.Commands[m.palette.spec]
 	if spec.Name != "loop" {
 		t.Fatalf("expected the loop command, got %q", spec.Name)
 	}
@@ -77,40 +79,9 @@ func TestLoopControlParallelOpensLoopForm(t *testing.T) {
 	}
 }
 
-func TestRememberLoopArgs(t *testing.T) {
-	cases := []struct {
-		name string
-		args []string
-		want string
-	}{
-		{"parallel run is remembered", []string{"loop", "--parallel", "3"}, "loop --parallel 3"},
-		{"plain run is remembered", []string{"loop"}, "loop"},
-		{"retry-blocked is dropped", []string{"loop", "--retry-blocked", "--parallel", "2"}, "loop --parallel 2"},
-		{"once is not remembered", []string{"loop", "--once"}, "loop --parallel 4"},
-		{"subcommand is not remembered", []string{"loop", "status"}, "loop --parallel 4"},
-		{"other command is not remembered", []string{"craft", "--spec", "x"}, "loop --parallel 4"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			dir := t.TempDir()
-			rememberLoopArgs(dir, []string{"loop", "--parallel", "4"})
-			rememberLoopArgs(dir, tc.args)
-			if got := strings.Join(lastLoopArgs(dir), " "); got != tc.want {
-				t.Errorf("lastLoopArgs = %q, want %q", got, tc.want)
-			}
-		})
-	}
-
-	t.Run("nothing recorded falls back to plain loop", func(t *testing.T) {
-		if got := lastLoopArgs(t.TempDir()); len(got) != 1 || got[0] != "loop" {
-			t.Errorf("lastLoopArgs = %v", got)
-		}
-	})
-}
-
 func TestLoopControlShowsRestartArgs(t *testing.T) {
 	dir := t.TempDir()
-	rememberLoopArgs(dir, []string{"loop", "--parallel", "3"})
+	control.RememberLoopArgs(dir, []string{"loop", "--parallel", "3"})
 	m := newTestModel(t, ViewDashboard, sampleStore())
 	m.opts.ColonyDir = dir
 
@@ -122,7 +93,7 @@ func TestLoopControlShowsRestartArgs(t *testing.T) {
 func TestStartLoopRefusesWhenPidFileIsLive(t *testing.T) {
 	dir := t.TempDir()
 	// Our own PID is definitely alive, so this stands in for a running loop.
-	if err := os.WriteFile(filepath.Join(dir, loopPidFile),
+	if err := os.WriteFile(filepath.Join(dir, control.LoopPidFile),
 		[]byte(itoa(os.Getpid())+"\n"), 0644); err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +115,7 @@ func TestStartLoopRefusesWhenPidFileIsLive(t *testing.T) {
 
 func TestStartLoopClearsStaleStopSentinel(t *testing.T) {
 	dir := t.TempDir()
-	if err := WriteStopSentinel(dir); err != nil {
+	if err := control.WriteStopSentinel(dir); err != nil {
 		t.Fatal(err)
 	}
 
@@ -152,14 +123,14 @@ func TestStartLoopClearsStaleStopSentinel(t *testing.T) {
 	m.opts.ColonyDir = dir
 	m.opts.Root = dir
 	// Start something harmless; the point is the sentinel handling around it.
-	m.runner = NewRunner()
+	m.runner = control.NewRunner()
 	if err := m.runner.Start("/bin/sh", dir, "noop", []string{"-c", "true"}); err != nil {
 		t.Fatal(err)
 	}
 	_ = m.runner.Wait()
 
-	ClearStopSentinel(dir)
-	if _, err := os.Stat(filepath.Join(dir, loopStopFile)); !os.IsNotExist(err) {
+	control.ClearStopSentinel(dir)
+	if _, err := os.Stat(filepath.Join(dir, control.LoopStopFile)); !os.IsNotExist(err) {
 		t.Error("a stale stop sentinel would halt the next run immediately")
 	}
 }
@@ -219,7 +190,7 @@ func TestLiveOutputKeysAreConsumedNotRoutedToViews(t *testing.T) {
 	if m.view != ViewLiveOutput {
 		t.Error("\"s\" in Live Output must not navigate to Sessions")
 	}
-	if _, err := os.Stat(filepath.Join(m.opts.ColonyDir, loopStopFile)); err != nil {
+	if _, err := os.Stat(filepath.Join(m.opts.ColonyDir, control.LoopStopFile)); err != nil {
 		t.Error("\"s\" in Live Output should request a stop")
 	}
 

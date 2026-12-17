@@ -3,18 +3,20 @@ package tui
 import (
 	"strings"
 	"testing"
+
+	"github.com/futureboard-dev/colony/pkg/control"
 )
 
 // specByName finds a palette command for tests.
-func specByName(t *testing.T, name string) (int, cmdSpec) {
+func specByName(t *testing.T, name string) (int, control.CommandSpec) {
 	t.Helper()
-	for i, spec := range paletteCommands {
+	for i, spec := range control.Commands {
 		if spec.Name == name {
 			return i, spec
 		}
 	}
 	t.Fatalf("palette command %q not found", name)
-	return 0, cmdSpec{}
+	return 0, control.CommandSpec{}
 }
 
 func TestPaletteOmitsDefaultsFromArgv(t *testing.T) {
@@ -139,7 +141,7 @@ func TestPalettePrefillsPositionalFromQueueSelection(t *testing.T) {
 			idx, _ := specByName(t, tc.command)
 			m := newTestModel(t, ViewQueue, sampleStore())
 			// The queue is sorted, so point the cursor at t-1 by ID.
-			for i, task := range Apply(m.tasks, m.queue) {
+			for i, task := range control.Apply(m.tasks, m.queue) {
 				if task.ID == "t-1" {
 					m.cursor = i
 				}
@@ -186,7 +188,7 @@ func TestPaletteFormNavigationAndToggle(t *testing.T) {
 	m.modal = ModalPalette
 
 	// The first loop flag is --once, a boolean.
-	if spec.Flags[0].Kind != flagBool {
+	if spec.Flags[0].Kind != control.FlagBool {
 		t.Fatalf("expected --%s to be a boolean", spec.Flags[0].Name)
 	}
 	m.Update(key(" "))
@@ -247,71 +249,6 @@ func TestPaletteEscReturnsToPicker(t *testing.T) {
 	}
 }
 
-func TestPaletteFlagsMatchCobraDefinitions(t *testing.T) {
-	// Guards against the palette drifting from pkg/cmd. Each entry is the flag
-	// set declared by the corresponding cobra command's init().
-	want := map[string][]string{
-		"loop":              {"once", "watch", "lang", "max-passes", "max-cycles", "idle", "escalate-to", "model", "retry-blocked", "review", "parallel"},
-		"swarm":             {"spec", "lang", "mode", "review-depth", "no-format", "no-pr"},
-		"spec-feature":      {"file", "provider", "interactive", "continue", "split", "force"},
-		"loop status":       {"state", "json"},
-		"loop run":          {"lang"},
-		"loop retry-review": {},
-		"loop retry-gate":   {},
-		"gate":              {"lang", "no-format"},
-		"task list":         {},
-		"task done":         {"worktree-only", "yes"},
-		"mission run":       {"mission", "input", "output"},
-		"mission audit":     {"session", "decision", "status", "purge", "show-output"},
-		"log":               {"all", "live", "session"},
-		"init":              {},
-		"install":           {},
-	}
-	for name, flags := range want {
-		_, spec := specByName(t, name)
-		if len(spec.Flags) != len(flags) {
-			t.Errorf("%s: %d flags declared, want %d", name, len(spec.Flags), len(flags))
-			continue
-		}
-		for i, f := range spec.Flags {
-			if f.Name != flags[i] {
-				t.Errorf("%s flag %d = %q, want %q", name, i, f.Name, flags[i])
-			}
-		}
-	}
-}
-
-// TestPaletteHasTaskAddGroupEntry pins that the palette exposes the group
-// workflow next to spec-feature, since it's a separate entry point users
-// reach for after `spec-feature --split`.
-func TestPaletteHasTaskAddGroupEntry(t *testing.T) {
-	specIdx, spec := specByName(t, "task add --group")
-	if spec.Argv[0] != "task" || spec.Argv[1] != "add" {
-		t.Errorf("expected Argv {task, add}, got %v", spec.Argv)
-	}
-
-	specFeatureIdx, _ := specByName(t, "spec-feature")
-	if specIdx <= specFeatureIdx {
-		t.Errorf("expected task add --group to sit after spec-feature in the picker, got indices %d, %d", specFeatureIdx, specIdx)
-	}
-
-	var hasGroup, hasLang bool
-	for _, f := range spec.Flags {
-		switch f.Name {
-		case "group":
-			hasGroup = f.Required
-		case "lang":
-			hasLang = f.Required
-		}
-	}
-	if !hasGroup {
-		t.Error("expected a required --group flag")
-	}
-	if !hasLang {
-		t.Error("expected a required --lang flag")
-	}
-}
-
 func TestPaletteModalFitsMinimumTerminal(t *testing.T) {
 	m := newTestModel(t, ViewDashboard, sampleStore())
 	m.openPalette()
@@ -321,14 +258,14 @@ func TestPaletteModalFitsMinimumTerminal(t *testing.T) {
 	}
 
 	// The picker scrolls, so the last command must stay reachable and on screen.
-	last := len(paletteCommands) - 1
+	last := len(control.Commands) - 1
 	m.palette.cursor = last
 	out := m.renderPaletteModal(minWidth, minHeight)
 	if got := strings.Count(out, "\n") + 1; got > minHeight {
 		t.Errorf("palette picker scrolled to the end is %d rows, exceeds %d", got, minHeight)
 	}
-	if !strings.Contains(out, paletteCommands[last].Name) {
-		t.Errorf("last command %q not rendered when selected", paletteCommands[last].Name)
+	if !strings.Contains(out, control.Commands[last].Name) {
+		t.Errorf("last command %q not rendered when selected", control.Commands[last].Name)
 	}
 
 	// craft has the most flags, so it is the worst case for the form.

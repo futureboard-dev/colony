@@ -1,0 +1,162 @@
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.history .divider {
+  overflow: hidden;
+  color: var(--fg-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.history .divider .label {
+  color: var(--fg);
+}
+.history .empty {
+  color: var(--fg-dim);
+  font-size: 12px;
+}
+.history .error {
+  color: var(--alarm-text);
+  font-size: 12px;
+}
+.history .ok {
+  color: var(--ok);
+}
+.history .alarm {
+  color: var(--alarm);
+}
+.history .accent {
+  color: var(--accent);
+}
+.history .dim {
+  color: var(--fg-dim);
+}
+.history button {
+  border: 1px solid var(--line-2);
+  background: transparent;
+}
+.history .more {
+  align-self: flex-start;
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 12px;
+}
+
+.history .filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  font-size: 12px;
+}
+.history .filters label {
+  margin-right: 8px;
+  color: var(--fg-dim);
+}
+.history .filters select {
+  max-width: 260px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--line-2);
+  border-radius: 0;
+  background: var(--bg-raised);
+}
+
+.history .table {
+  max-height: 50vh;
+  overflow: auto;
+  border: 1px solid var(--line);
+}
+.history table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.history th {
+  position: sticky;
+  top: 0;
+  padding: 6px 12px;
+  background: var(--bg-raised);
+  color: var(--fg-dim);
+  font-weight: 400;
+  text-align: left;
+}
+.history td {
+  padding: 0 12px;
+  border-top: 1px solid var(--line);
+}
+.history td button {
+  max-width: 320px;
+  min-height: 32px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  text-align: left;
+  text-overflow: ellipsis;
+}
+.history td button:hover,
+.history .selected button {
+  color: var(--accent);
+}
+.history .selected {
+  background: var(--accent-bg);
+}
+
+/* step timeline */
+.timeline {
+  margin: 10px 0 0;
+  padding: 0;
+  font-size: 12px;
+  list-style: none;
+}
+.timeline li {
+  border-bottom: 1px solid var(--line);
+}
+.timeline button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 14px;
+  align-items: center;
+  width: 100%;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 0;
+  text-align: left;
+}
+.timeline button:hover {
+  background: var(--accent-bg);
+}
+.timeline .marker {
+  color: var(--accent);
+}
+.timeline .num {
+  flex: 0 0 3ch;
+  color: var(--fg-dim);
+}
+.timeline .role {
+  flex: 0 0 12ch;
+}
+.timeline .badge {
+  flex: 0 0 16ch;
+}
+.timeline .duration {
+  flex: 0 0 8ch;
+  color: var(--fg-dim);
+  text-align: right;
+}
+.timeline .bar {
+  color: var(--track);
+  letter-spacing: -1px;
+}
+.timeline pre {
+  max-height: 420px;
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  overflow: auto;
+  border: 1px solid var(--line);
+  background: var(--bg-panel);
+  font: inherit;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

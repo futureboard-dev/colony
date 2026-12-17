@@ -193,3 +193,45 @@ func TestSpecFeatureReviseContainsSpec(t *testing.T) {
 		t.Error("SpecFeatureRevise prompt should instruct on incorporating comments")
 	}
 }
+
+func TestAsk(t *testing.T) {
+	t.Run("with a task", func(t *testing.T) {
+		p, err := Ask(AskInput{
+			Question: "why did the gate fail?",
+			Task:     &AskTask{ID: "T-039", Description: "token store", State: "blocked", Branch: "feat/tokens", LastFeedback: "lint: unused var", CycleCount: 3},
+			Base:     "main",
+			Diff:     "+func Store() {}",
+			AgentLog: "builder | wrote store.go",
+			LoopLog:  "gate fail lint",
+			History:  []AskTurn{{Question: "what is it doing?", Answer: "building the store"}},
+			Worktree: true,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{
+			"T-039", "token store", "fix cycle 3", "feat/tokens, based on main", "lint: unused var",
+			"against main\n+func Store() {}", "builder | wrote store.go", "gate fail lint",
+			"what is it doing?", "building the store", "# Question\nwhy did the gate fail?", "the task's worktree", "cannot edit",
+		} {
+			if !strings.Contains(p, want) {
+				t.Errorf("prompt missing %q:\n%s", want, p)
+			}
+		}
+	})
+
+	t.Run("about the log alone", func(t *testing.T) {
+		p, err := Ask(AskInput{Question: "anything stuck?"})
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, absent := range []string{"# Task", "# Changes", "worktree"} {
+			if strings.Contains(p, absent) {
+				t.Errorf("prompt without a task should not mention %q:\n%s", absent, p)
+			}
+		}
+		if !strings.Contains(p, "(empty)") {
+			t.Errorf("an empty loop log should say so:\n%s", p)
+		}
+	})
+}

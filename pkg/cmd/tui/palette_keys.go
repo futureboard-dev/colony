@@ -2,6 +2,7 @@ package tui
 
 import (
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/futureboard-dev/colony/pkg/control"
 )
 
 // handlePaletteKey routes keys for both palette phases: the command chooser and
@@ -22,7 +23,7 @@ func (m *Model) handlePalettePickerKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "esc", "q":
 		m.modal = ModalNone
 	case "j", "down":
-		if m.palette.cursor < len(paletteCommands)-1 {
+		if m.palette.cursor < len(control.Commands)-1 {
 			m.palette.cursor++
 		}
 	case "k", "up":
@@ -32,7 +33,7 @@ func (m *Model) handlePalettePickerKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "g":
 		m.palette.cursor = 0
 	case "G":
-		m.palette.cursor = len(paletteCommands) - 1
+		m.palette.cursor = len(control.Commands) - 1
 	case "enter":
 		m.selectPaletteCommand(m.palette.cursor)
 	}
@@ -42,7 +43,7 @@ func (m *Model) handlePalettePickerKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 // handlePaletteFormKey drives the flag form: navigation, text entry, boolean
 // toggles, and submission.
 func (m *Model) handlePaletteFormKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
-	spec := paletteCommands[m.palette.spec]
+	spec := control.Commands[m.palette.spec]
 	p := &m.palette
 	count := p.fieldCount(spec)
 
@@ -77,7 +78,7 @@ func (m *Model) handlePaletteFormKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 	}
 
 	idx, isFlag := p.flagIndex(spec, p.focus)
-	if isFlag && spec.Flags[idx].Kind == flagBool {
+	if isFlag && spec.Flags[idx].Kind == control.FlagBool {
 		if key.String() == " " {
 			p.bools[idx] = !p.bools[idx]
 			p.err = ""

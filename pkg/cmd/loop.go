@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"github.com/futureboard-dev/colony/pkg/handoff"
@@ -17,6 +18,7 @@ import (
 	"time"
 
 	"github.com/futureboard-dev/colony/pkg/config"
+	"github.com/futureboard-dev/colony/pkg/control"
 	"github.com/futureboard-dev/colony/pkg/fix"
 	"github.com/futureboard-dev/colony/pkg/llm"
 	"github.com/futureboard-dev/colony/pkg/mission/blueprint"
@@ -32,6 +34,13 @@ import (
 
 // loopPollInterval is the sleep between passes in --watch daemon mode.
 const loopPollInterval = 30 * time.Second
+
+// taskStopPollInterval is how often a running task's stop file is checked.
+const taskStopPollInterval = 500 * time.Millisecond
+
+// errTaskStopped is the cancel cause of a task context the user stopped, which
+// tells that apart from the whole loop being interrupted.
+var errTaskStopped = errors.New("task stopped by user")
 
 var loopCmd = &cobra.Command{
 	Use:   "loop",
@@ -355,7 +364,7 @@ func runLoopRun(cmd *cobra.Command, args []string) error {
 	ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	err = processTask(ctx, cfg, root, store, task, os.Stderr)
+	err = runStoppableTask(ctx, cfg, root, store, task, os.Stderr)
 	if err != nil {
 		_ = markTaskBlocked(store, task.ID, err.Error())
 	}
@@ -412,7 +421,7 @@ func runLoop(cmd *cobra.Command, args []string) error {
 		return runLoopSequential(ctx, cfg, root, store, maxPasses, idleLimit)
 	}
 	work := func(ctx context.Context, t *storage.Task, logw io.Writer) error {
-		return processTask(ctx, cfg, root, store, t, logw)
+		return runStoppableTask(ctx, cfg, root, store, t, logw)
 	}
 	return runLoopParallel(ctx, root, store, maxPasses, idleLimit, resolveParallelCount(loopParallel), work)
 }
@@ -483,7 +492,7 @@ func runLoopSequential(ctx context.Context, cfg *config.Config, root string, sto
 		consecutiveIdle = 0
 		totalPasses++
 
-		if err := processTask(ctx, cfg, root, store, task, os.Stderr); err != nil {
+		if err := runStoppableTask(ctx, cfg, root, store, task, os.Stderr); err != nil {
 			fmt.Fprintf(os.Stderr, "%sloop: task %q failed: %v%s\n", ansiRed, task.ID, err, ansiReset)
 			_ = markTaskBlocked(store, task.ID, err.Error())
 		}
@@ -514,7 +523,7 @@ func runLoopSequential(ctx context.Context, cfg *config.Config, root string, sto
 // workers are active, launching one goroutine per claimed task; idle,
 // sentinel, and max-passes checks all count claimed tasks, the same way the
 // sequential loop counts processed ones. work is the per-task unit of work
-// (processTask in production; tests inject a fake to control timing without
+// (runStoppableTask in production; tests inject a fake to control timing without
 // running a real build). On stop it waits for in-flight workers before
 // returning.
 func runLoopParallel(ctx context.Context, root string, store *storage.SQLiteStore, maxPasses, idleLimit, parallel int, work func(context.Context, *storage.Task, io.Writer) error) error {
@@ -680,6 +689,141 @@ func resolveGateLang(store *storage.SQLiteStore, task *storage.Task, flagLang st
 	return flagLang, nil
 }
 
+// runStoppableTask is processTask under a context the user can stop on its own,
+// without stopping the loop or any other task.
+func runStoppableTask(ctx context.Context, cfg *config.Config, root string, store *storage.SQLiteStore, task *storage.Task, logw io.Writer) error {
+	return withTaskStop(ctx, module.ColonyDir(root), store, task, logw, func(ctx context.Context) error {
+		return processTask(ctx, cfg, root, store, task, logw)
+	})
+}
+
+// withTaskStop runs work under a context that is cancelled when the task's stop
+// file appears. Work that ends because of that leaves the task paused, with its
+// branch and worktree kept, and reports no error: it is neither a failure nor a
+// block. The stop file never outlives the run it was meant for.
+func withTaskStop(ctx context.Context, colonyDir string, store *storage.SQLiteStore, task *storage.Task, logw io.Writer, work func(context.Context) error) error {
+	taskCtx, cancel := context.WithCancelCause(ctx)
+	watchDone := make(chan struct{})
+	go func() {
+		defer close(watchDone)
+		watchTaskStop(taskCtx, colonyDir, task.ID, func() { cancel(errTaskStopped) })
+	}()
+
+	err := work(taskCtx)
+	stopped := taskStopped(taskCtx)
+	cancel(nil)
+	<-watchDone
+
+	if stopped {
+		if err != nil {
+			fmt.Fprintf(logw, "%sloop: task %q returned while stopping: %v%s\n", ansiYellow, task.ID, err, ansiReset)
+		}
+		err = pauseTask(store, task.ID, logw)
+	}
+	if control.TaskStopRequested(colonyDir, task.ID) {
+		if cerr := control.ClearTaskStop(colonyDir, task.ID); cerr != nil {
+			fmt.Fprintf(logw, "%sloop: clear stop request for task %q: %v%s\n", ansiYellow, task.ID, cerr, ansiReset)
+		}
+	}
+	return err
+}
+
+// watchTaskStop polls for the task's stop file and calls stop once when it
+// appears. It returns when ctx ends.
+func watchTaskStop(ctx context.Context, colonyDir, taskID string, stop func()) {
+	ticker := time.NewTicker(taskStopPollInterval)
+	defer ticker.Stop()
+	for {
+		if control.TaskStopRequested(colonyDir, taskID) {
+			stop()
+			return
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// taskStopped reports whether ctx ended because the user stopped this task.
+func taskStopped(ctx context.Context) bool {
+	return errors.Is(context.Cause(ctx), errTaskStopped)
+}
+
+// pauseTask records a stopped task as paused. A task that finished before the
+// stop reached it stays done.
+func pauseTask(store *storage.SQLiteStore, taskID string, logw io.Writer) error {
+	tasks, err := store.QueryTasks(storage.TaskFilter{ID: taskID})
+	if err != nil {
+		return fmt.Errorf("pause task: %w", err)
+	}
+	if len(tasks) > 0 && tasks[0].State == "done" {
+		fmt.Fprintf(logw, "%sloop: task %q finished before it could be stopped%s\n", ansiBlue, taskID, ansiReset)
+		return nil
+	}
+	if err := store.UpdateTaskState(taskID, control.StatePaused, control.PausedFeedback); err != nil {
+		return fmt.Errorf("pause task: %w", err)
+	}
+	fmt.Fprintf(logw, "%sloop: task %q paused — its branch and worktree are kept%s\n", ansiYellow, taskID, ansiReset)
+	return nil
+}
+
+// continuedFromPause reports whether a picked task was paused and then
+// continued by the user, with its worktree (checked out on branch) still there.
+func continuedFromPause(task *storage.Task, branch string) bool {
+	return task.State == "open" && task.Branch != "" && task.Branch == branch &&
+		task.LastFeedback == control.PausedFeedback
+}
+
+// registerContinueBuilder replaces the builder role with one that picks up the
+// work already in the worktree, guided by the user's message if there is one.
+func registerContinueBuilder(reg *graph.Registry, store *storage.SQLiteStore, task *storage.Task, logw io.Writer) {
+	reg.Register(graph.RoleBuilder, func(agentID string, cfg config.LLMConfig) (graph.Node, error) {
+		return continueBuilder{agentID: agentID, cfg: cfg, store: store, taskID: task.ID, message: task.BlockHint, logw: logw}, nil
+	})
+}
+
+type continueBuilder struct {
+	agentID string
+	cfg     config.LLMConfig
+	store   *storage.SQLiteStore
+	taskID  string
+	message string
+	logw    io.Writer
+}
+
+// Run implements graph.Node. The message is cleared only once the agent has
+// finished, so a run that fails or is stopped again does not lose it.
+func (b continueBuilder) Run(ctx context.Context, in graph.Input) (graph.Output, error) {
+	lang, _ := in.Params["lang"].(string)
+	workdir, _ := in.Params["workdir"].(string)
+
+	promptText, err := prompt.BuildContinue(lang)
+	if err != nil {
+		return graph.Output{}, fmt.Errorf("agent %q: continue prompt: %w", b.agentID, err)
+	}
+	if b.message != "" {
+		promptText += "\n\n" + b.message
+	}
+
+	result, err := llm.New(b.cfg).RunAgentResult(ctx, workdir, promptText, b.logw)
+	raw := handoff.Summary(result.Text, result.LogPath, handoff.FeedbackLimit)
+	if err != nil {
+		return graph.Output{AgentID: b.agentID, Raw: raw}, fmt.Errorf("agent %q: llm call failed: %w", b.agentID, err)
+	}
+	if b.message != "" {
+		if err := b.store.UpdateTaskBlockHint(b.taskID, ""); err != nil {
+			return graph.Output{AgentID: b.agentID, Raw: raw}, fmt.Errorf("clear continue message: %w", err)
+		}
+	}
+	text, err := json.Marshal(raw)
+	if err != nil {
+		return graph.Output{AgentID: b.agentID, Raw: raw}, fmt.Errorf("agent %q: encode output: %w", b.agentID, err)
+	}
+	return graph.Output{AgentID: b.agentID, Envelope: graph.Envelope{Decision: graph.APPROVED, Output: text}, Raw: raw}, nil
+}
+
 func processTask(ctx context.Context, cfg *config.Config, root string, store *storage.SQLiteStore, task *storage.Task, logw io.Writer) error {
 	lang, err := resolveGateLang(store, task, loopLang, loopLangExplicit)
 	if err != nil {
@@ -749,6 +893,10 @@ func processTask(ctx context.Context, cfg *config.Config, root string, store *st
 	reg := graph.NewRegistry()
 	nodes.Register(reg)
 	registerReviewRecorder(reg, store, task.ID)
+	if continuedFromPause(task, branch) {
+		fmt.Fprintf(logw, "%sloop: continuing paused task %q in its worktree%s\n", ansiBlue, task.ID, ansiReset)
+		registerContinueBuilder(reg, store, task, logw)
+	}
 	g, err := graph.BuildGraph(m, reg, func(role string) config.LLMConfig {
 		return loopRole(cfg, role)
 	})
@@ -769,6 +917,14 @@ func processTask(ctx context.Context, cfg *config.Config, root string, store *st
 
 	runner := graph.NewRunner()
 	out, runErr := runner.Run(ctx, m, g, sessID, store)
+
+	// Checked even on success: a gate ignores the cancel, so a mission can pass
+	// after the stop, and must not go on to land. withTaskStop sets the state;
+	// "needs-fix" here would let another worker claim the task first.
+	if taskStopped(ctx) {
+		_ = store.UpdateSession(sessID, "interrupted", time.Now())
+		return nil
+	}
 
 	if runErr != nil {
 		if ctx.Err() != nil {
@@ -1261,6 +1417,9 @@ func finishOrLand(ctx context.Context, cfg *config.Config, workdir, branch, base
 	if err != nil {
 		return nil
 	}
+	if taskStopped(ctx) {
+		return nil // stopped while integrating: pause instead of landing
+	}
 
 	if task.GroupID != "" {
 		if err := landOnEpic(ctx, cfg, workdir, branch, lang, task, epicSHA, store, out); err != nil {
@@ -1377,6 +1536,12 @@ func loopRole(cfg *config.Config, role string) config.LLMConfig {
 }
 
 func blockTask(ctx context.Context, cfg *config.Config, store *storage.SQLiteStore, task *storage.Task, role, reason, workdir string, logw io.Writer) error {
+	// A task the user stopped often fails as a result (e.g. its fixer was
+	// killed). That is a pause, recorded by withTaskStop, not a block.
+	if taskStopped(ctx) {
+		return nil
+	}
+
 	var tool fix.Tool
 	if cfg != nil {
 		tool = toolFromLLMConfig(loopRole(cfg, role))
@@ -1646,7 +1811,7 @@ func excludeFromGit(workdir, pattern string) error {
 // withPriorFeedback appends the reason a needs-fix task was last rejected, so
 // the retry knows what to address instead of repeating the same attempt.
 func withPriorFeedback(input string, task *storage.Task) string {
-	if task.State != "needs-fix" || task.LastFeedback == "" {
+	if task.State != "needs-fix" || task.LastFeedback == "" || task.LastFeedback == control.PausedFeedback {
 		return input
 	}
 	input += "\n\n## Previous attempt was rejected\n\nAddress this feedback from the last attempt:\n\n" + handoff.Bound(task.LastFeedback, handoff.FeedbackLimit)
@@ -1661,12 +1826,12 @@ func withPriorFeedback(input string, task *storage.Task) string {
 // reviewChecklist is the open review rejection the next reviewer must
 // re-verify. Tasks blocked before review_feedback existed kept it only in
 // LastFeedback, so fall back to that unless it is a gate failure, which says
-// nothing about the review.
+// nothing about the review, or the marker of a user pause.
 func reviewChecklist(task *storage.Task) string {
 	if task.ReviewFeedback != "" {
 		return task.ReviewFeedback
 	}
-	if nodes.IsGateFailure(task.LastFeedback) {
+	if nodes.IsGateFailure(task.LastFeedback) || task.LastFeedback == control.PausedFeedback {
 		return ""
 	}
 	return task.LastFeedback
@@ -1801,7 +1966,7 @@ func runWatchDaemon(ctx context.Context, cfg *config.Config, root string) error 
 		if err != nil {
 			slog.Error("pick task failed", "error", err)
 		} else if task != nil {
-			if err := processTask(ctx, cfg, root, store, task, os.Stderr); err != nil {
+			if err := runStoppableTask(ctx, cfg, root, store, task, os.Stderr); err != nil {
 				slog.Error("task failed", "id", task.ID, "error", err)
 				_ = markTaskBlocked(store, task.ID, err.Error())
 			}

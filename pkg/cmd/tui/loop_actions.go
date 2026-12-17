@@ -1,14 +1,25 @@
 package tui
 
 import (
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 	"syscall"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/futureboard-dev/colony/pkg/control"
 )
+
+// outputLineMsg carries one line of child-process output into the update loop.
+type outputLineMsg struct{ line string }
+
+// logLineMsg carries one line tailed from .colony/loop.log.
+type logLineMsg struct{ line string }
+
+// processExitedMsg reports that the running child finished.
+type processExitedMsg struct {
+	label string
+	err   error
+}
 
 // startLoop spawns `colony loop [args...]`, streaming its output into the Live
 // Output view. Callers pass the flags; this only owns process lifecycle.
@@ -27,15 +38,15 @@ func (m *Model) startLoop(label string, args []string) tea.Cmd {
 	}
 
 	// A stale sentinel from a previous stop would halt the new run immediately.
-	ClearStopSentinel(m.opts.ColonyDir)
+	control.ClearStopSentinel(m.opts.ColonyDir)
 
 	dir := or(m.opts.Root, ".")
-	if err := m.runner.Start(colonyBinary(), dir, label, args); err != nil {
+	if err := m.runner.Start(control.ColonyBinary(), dir, label, args); err != nil {
 		m.notifier.Push("Start failed: "+err.Error(), ToastErr)
 		return nil
 	}
 
-	rememberLoopArgs(m.opts.ColonyDir, args)
+	control.RememberLoopArgs(m.opts.ColonyDir, args)
 	m.appendOutput(m.theme.icon("▶") + " colony " + strings.Join(args, " "))
 	m.view = ViewLiveOutput
 	m.modal = ModalNone
@@ -66,7 +77,7 @@ func (m *Model) awaitExit(label string) tea.Cmd {
 
 // stopLoop writes the sentinel so the loop finishes its current task and exits.
 func (m *Model) stopLoop() {
-	if err := WriteStopSentinel(m.opts.ColonyDir); err != nil {
+	if err := control.WriteStopSentinel(m.opts.ColonyDir); err != nil {
 		m.notifier.Push("Stop failed: "+err.Error(), ToastErr)
 		return
 	}
@@ -86,7 +97,7 @@ func (m *Model) killLoop() {
 		m.notifier.Push("SIGTERM sent", ToastOK)
 		return
 	}
-	if err := KillLoop(m.opts.ColonyDir); err != nil {
+	if err := control.KillLoop(m.opts.ColonyDir); err != nil {
 		m.notifier.Push("Kill failed: "+err.Error(), ToastErr)
 		return
 	}
@@ -94,60 +105,18 @@ func (m *Model) killLoop() {
 }
 
 // restartLoop kills any running loop and starts it again with the args it was
-// last started with (see rememberLoopArgs).
+// last started with (see control.RememberLoopArgs).
 func (m *Model) restartLoop() tea.Cmd {
 	if m.runner != nil && m.runner.Running() {
 		_ = m.runner.Signal(syscall.SIGTERM)
 		_ = m.runner.Wait()
 	} else if state, _ := m.loopState(); state == "running" {
-		if err := KillLoop(m.opts.ColonyDir); err != nil {
+		if err := control.KillLoop(m.opts.ColonyDir); err != nil {
 			m.notifier.Push("Restart failed: "+err.Error(), ToastErr)
 			return nil
 		}
 	}
-	return m.startLoop("loop", lastLoopArgs(m.opts.ColonyDir))
-}
-
-// loopArgsFile records how the loop was last started continuously from the
-// TUI, so Restart brings it back the same way: with --parallel N for split
-// specs, or as a single-task loop.
-const loopArgsFile = "loop.args"
-
-// rememberLoopArgs saves args when they start a continuous loop. One-off runs
-// (--once) and other commands (loop status, craft, ...) are not recorded, and
-// --retry-blocked is dropped because it is a one-time action.
-func rememberLoopArgs(colonyDir string, args []string) {
-	if colonyDir == "" || len(args) == 0 || args[0] != "loop" {
-		return
-	}
-	keep := []string{"loop"}
-	for i, a := range args[1:] {
-		if i == 0 && !strings.HasPrefix(a, "-") {
-			return // a subcommand such as `loop status`
-		}
-		switch a {
-		case "--once":
-			return
-		case "--retry-blocked":
-			continue
-		}
-		keep = append(keep, a)
-	}
-	_ = os.WriteFile(filepath.Join(colonyDir, loopArgsFile), []byte(strings.Join(keep, "\n")+"\n"), 0644)
-}
-
-// lastLoopArgs returns the args recorded by rememberLoopArgs, or a plain
-// `loop` when nothing usable was recorded.
-func lastLoopArgs(colonyDir string) []string {
-	data, err := os.ReadFile(filepath.Join(colonyDir, loopArgsFile))
-	if colonyDir == "" || err != nil {
-		return []string{"loop"}
-	}
-	args := strings.Split(strings.TrimRight(string(data), "\n"), "\n")
-	if args[0] != "loop" {
-		return []string{"loop"}
-	}
-	return args
+	return m.startLoop("loop", control.LastLoopArgs(m.opts.ColonyDir))
 }
 
 // runInteractiveLoop suspends the TUI and hands the terminal to a single
@@ -157,10 +126,10 @@ func (m *Model) runInteractiveLoop() tea.Cmd {
 		m.notifier.Push(m.runner.Label()+" is already running", ToastErr)
 		return nil
 	}
-	ClearStopSentinel(m.opts.ColonyDir)
+	control.ClearStopSentinel(m.opts.ColonyDir)
 	m.modal = ModalNone
 
-	cmd := exec.Command(colonyBinary(), "loop", "--once")
+	cmd := exec.Command(control.ColonyBinary(), "loop", "--once")
 	cmd.Dir = or(m.opts.Root, ".")
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
 		return processExitedMsg{label: "loop --once (interactive)", err: err}
@@ -169,7 +138,7 @@ func (m *Model) runInteractiveLoop() tea.Cmd {
 
 // runPaletteCommand builds argv from the palette form and runs it.
 func (m *Model) runPaletteCommand() tea.Cmd {
-	spec := paletteCommands[m.palette.spec]
+	spec := control.Commands[m.palette.spec]
 	argv, err := m.palette.buildArgv(spec)
 	if err != nil {
 		m.palette.err = err.Error()

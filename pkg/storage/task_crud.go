@@ -31,17 +31,17 @@ func (s *SQLiteStore) InsertTask(t Task) error {
 	return err
 }
 
-const taskColumns = `id, description, spec_path, base_branch, gate_overrides, lang, state, cycle_count, last_feedback, review_feedback, branch, pr_url, group_id, depends_on, block_tool, block_hint, block_attempts, created_at, updated_at`
+const taskColumns = `id, description, spec_path, base_branch, gate_overrides, lang, state, cycle_count, last_feedback, review_feedback, branch, pr_url, group_id, depends_on, block_tool, block_hint, block_attempts, created_at, updated_at, deleted_at`
 
 // scanTask reads one task row from a rows-like cursor whose columns match taskColumns.
 func scanTask(scan func(dest ...any) error) (Task, error) {
 	var t Task
 	var startedStr string
-	var updatedStr *string
+	var updatedStr, deletedStr *string
 	err := scan(
 		&t.ID, &t.Description, &t.SpecPath, &t.BaseBranch, &t.GateOverrides,
 		&t.Lang, &t.State, &t.CycleCount, &t.LastFeedback, &t.ReviewFeedback, &t.Branch, &t.PRURL,
-		&t.GroupID, &t.DependsOn, &t.BlockTool, &t.BlockHint, &t.BlockAttempts, &startedStr, &updatedStr,
+		&t.GroupID, &t.DependsOn, &t.BlockTool, &t.BlockHint, &t.BlockAttempts, &startedStr, &updatedStr, &deletedStr,
 	)
 	if err != nil {
 		return Task{}, err
@@ -51,6 +51,10 @@ func scanTask(scan func(dest ...any) error) (Task, error) {
 		u, _ := time.Parse(time.RFC3339, *updatedStr)
 		t.UpdatedAt = &u
 	}
+	if deletedStr != nil {
+		d, _ := time.Parse(time.RFC3339, *deletedStr)
+		t.DeletedAt = &d
+	}
 	return t, nil
 }
 
@@ -58,6 +62,9 @@ func scanTask(scan func(dest ...any) error) (Task, error) {
 func (s *SQLiteStore) QueryTasks(f TaskFilter) ([]Task, error) {
 	query := `SELECT ` + taskColumns + ` FROM tasks WHERE 1=1`
 	args := []any{}
+	if !f.IncludeDeleted {
+		query += " AND deleted_at IS NULL"
+	}
 	if f.ID != "" {
 		query += " AND id=?"
 		args = append(args, f.ID)
@@ -115,7 +122,7 @@ func (s *SQLiteStore) ClaimNextTask() (*Task, error) {
 		}
 
 		res, err := tx.Exec(
-			`UPDATE tasks SET state='running', updated_at=? WHERE id=? AND state IN ('open','needs-fix')`,
+			`UPDATE tasks SET state='running', updated_at=? WHERE id=? AND state IN ('open','needs-fix') AND deleted_at IS NULL`,
 			time.Now().UTC().Format(time.RFC3339), candidate.ID,
 		)
 		if err != nil {
@@ -144,7 +151,7 @@ func (s *SQLiteStore) ClaimNextTask() (*Task, error) {
 // findClaimableTask selects the oldest open/needs-fix task whose dependencies
 // are all done, within tx.
 func findClaimableTask(tx *sql.Tx) (*Task, error) {
-	rows, err := tx.Query(`SELECT ` + taskColumns + ` FROM tasks ORDER BY created_at ASC`)
+	rows, err := tx.Query(`SELECT ` + taskColumns + ` FROM tasks WHERE deleted_at IS NULL ORDER BY created_at ASC`)
 	if err != nil {
 		return nil, err
 	}
@@ -261,7 +268,8 @@ func (s *SQLiteStore) UpdateGroup(id, state, prURL string) error {
 	return err
 }
 
-// UpdateTaskState updates a task's state and optional feedback.
+// UpdateTaskState updates a task's state and optional feedback. A deleted task
+// keeps the state it was deleted in, even if an agent was still working on it.
 func (s *SQLiteStore) UpdateTaskState(id, state, feedback string) error {
 	if len(feedback) > handoff.FeedbackLimit {
 		path, err := handoff.Save(s.logRoot, "task-feedback", feedback)
@@ -272,7 +280,7 @@ func (s *SQLiteStore) UpdateTaskState(id, state, feedback string) error {
 	}
 
 	_, err := s.db.Exec(
-		`UPDATE tasks SET state=?, last_feedback=?, updated_at=? WHERE id=?`,
+		`UPDATE tasks SET state=?, last_feedback=?, updated_at=? WHERE id=? AND deleted_at IS NULL`,
 		state, feedback, time.Now().UTC().Format(time.RFC3339), id,
 	)
 	return err
@@ -353,9 +361,13 @@ func (s *SQLiteStore) UpdateTaskLang(id, lang string) error {
 	return err
 }
 
-// DeleteTask removes a task row by id. Deleting a missing id is a no-op.
+// DeleteTask takes a task out of the queue but keeps its row as history; see
+// TaskFilter.IncludeDeleted. Deleting a missing or deleted id is a no-op.
 func (s *SQLiteStore) DeleteTask(id string) error {
-	_, err := s.db.Exec(`DELETE FROM tasks WHERE id=?`, id)
+	_, err := s.db.Exec(
+		`UPDATE tasks SET deleted_at=? WHERE id=? AND deleted_at IS NULL`,
+		time.Now().UTC().Format(time.RFC3339), id,
+	)
 	return err
 }
 
@@ -373,7 +385,7 @@ func (s *SQLiteStore) IncrementCycle(id string) error {
 // Returns nil when no tasks are pending.
 func (s *SQLiteStore) PickNextOpenTask() (*Task, error) {
 	query := `SELECT id, description, spec_path, base_branch, gate_overrides, lang, state, cycle_count, last_feedback, branch, pr_url, created_at, updated_at
-	          FROM tasks WHERE state IN ('open','needs-fix')
+	          FROM tasks WHERE state IN ('open','needs-fix') AND deleted_at IS NULL
 	          ORDER BY
 	            CASE state WHEN 'needs-fix' THEN 0 WHEN 'open' THEN 1 ELSE 2 END,
 	            created_at ASC

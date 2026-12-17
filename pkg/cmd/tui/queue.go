@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/futureboard-dev/colony/pkg/control"
 	"github.com/futureboard-dev/colony/pkg/storage"
 )
 
@@ -15,7 +16,7 @@ func (m *Model) renderQueue(w, h int) string {
 	tableH := clamp((h-filterH)*11/20, 5, h-filterH-6)
 	detailH := h - filterH - tableH
 
-	tasks := Apply(m.tasks, m.queue)
+	tasks := control.Apply(m.tasks, m.queue)
 	return joinV(
 		m.theme.pane("Filter", m.queueFilterBar(w-2), w, filterH, m.searching),
 		m.theme.pane(m.queueTableTitle(len(tasks)), m.queueTable(tasks, w-2, tableH-2), w, tableH, !m.searching),
@@ -33,7 +34,7 @@ func (m *Model) queueTableTitle(shown int) string {
 
 // queueFilterBar renders the state filter with counts, sort order, and search.
 func (m *Model) queueFilterBar(w int) string {
-	counts := CountByState(m.tasks)
+	counts := control.CountByState(m.tasks)
 	state := or(m.queue.State, "all")
 	stateLabel := fmt.Sprintf("all (%d)", len(m.tasks))
 	if state != "all" {
@@ -128,7 +129,7 @@ func (m *Model) queueDetail(tasks []storage.Task, w, rows int) string {
 	fmt.Fprintf(&b, " %s\n", m.theme.Dim.Render(fmt.Sprintf(
 		"Cycles: %d   Lang: %s   Created: %s   Updated: %s",
 		t.CycleCount, langCell(t.Lang),
-		t.CreatedAt.Format("2006-01-02 15:04"), timeAgo(taskTimestamp(t)))))
+		t.CreatedAt.Format("2006-01-02 15:04"), timeAgo(control.TaskTimestamp(t)))))
 
 	if t.Lang == "" {
 		fmt.Fprintf(&b, " %s\n", m.theme.StateNeedsFix.Render(
@@ -171,7 +172,7 @@ func (m *Model) queueDetail(tasks []storage.Task, w, rows int) string {
 		parts := make([]string, 0, 3)
 		for _, s := range sessions[:minInt(3, len(sessions))] {
 			parts = append(parts, fmt.Sprintf("%s %s %s",
-				s.ID, s.Status, humanDuration(sessionDuration(s.StartedAt, s.FinishedAt))))
+				s.ID, s.Status, humanDuration(control.SessionDuration(s.StartedAt, s.FinishedAt))))
 		}
 		b.WriteString("  " + m.theme.Dim.Render(truncate(strings.Join(parts, "  ·  "), w-3)))
 	}

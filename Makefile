@@ -7,4 +7,7 @@ build:
 install: build
 	ln -sf $(PWD)/$(BIN) $(INSTALL_DIR)/$(BIN)
 
-.PHONY: build install
+web:
+	pnpm -C web install --frozen-lockfile && pnpm -C web build
+
+.PHONY: build install web
