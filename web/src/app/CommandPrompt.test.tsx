@@ -6,6 +6,7 @@ function setup() {
   const commands = ["loop", "craft", "swarm"].map((name) => ({
     name,
     summary: `${name} summary`,
+    opens: "specs",
     run: vi.fn(),
   }));
   const onClose = vi.fn();

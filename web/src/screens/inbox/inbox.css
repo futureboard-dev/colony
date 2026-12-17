@@ -434,6 +434,43 @@
   border-bottom-width: 2px;
   font-size: 11px;
 }
+.inbox-prompt .hint {
+  margin-top: 6px;
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+.inbox-prompt .hint.command,
+.inbox-prompt .hint.task {
+  color: var(--accent);
+}
+.inbox-prompt .suggestions {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-2);
+  border-bottom: 0;
+  background: var(--bg-raised);
+}
+.inbox-prompt .suggestions button {
+  display: flex;
+  gap: 14px;
+  padding: 6px 14px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+}
+.inbox-prompt .suggestions [aria-selected="true"] {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+.inbox-prompt .suggestions .value {
+  flex: 0 0 90px;
+}
+.inbox-prompt .suggestions .detail {
+  overflow: hidden;
+  color: var(--fg-dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .inbox-prompt .hidden-label {
   position: absolute;
   left: -9999px;

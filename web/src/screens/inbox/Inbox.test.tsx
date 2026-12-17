@@ -22,7 +22,10 @@ function submit(input: HTMLInputElement, value: string) {
 const lines = () =>
   [...document.querySelectorAll(".log-tail .line")].map((l) => l.textContent);
 
-beforeEach(() => TestEventSource.install());
+beforeEach(() => {
+  TestEventSource.install();
+  localStorage.clear();
+});
 
 it("is the home screen", () => {
   expect(routes[0]).toMatchObject({ path: "/inbox", component: Inbox });
@@ -80,6 +83,56 @@ describe("prompt", () => {
     submit(show(), "Loop");
     await waitFor(() => expect(window.location.hash).toBe("#/running"));
     expect(calls).toEqual([]);
+  });
+
+  it("opens a task typed by id", async () => {
+    const calls = stubApi();
+    const input = show();
+    TestEventSource.latest.send("state", makeState([blockedTask]));
+    submit(input, "t-039");
+    await waitFor(() => expect(window.location.hash).toBe("#/task/T-039"));
+    expect(calls.filter((c) => c.method !== "GET")).toEqual([]);
+  });
+
+  it("says what Enter will do as you type", async () => {
+    stubApi();
+    const input = show();
+    const hint = () => document.querySelector(".inbox-prompt .hint")?.textContent;
+    expect(hint()).toMatch(/^a command or task id/);
+    fireEvent.change(input, { target: { value: "loop" } });
+    await waitFor(() => expect(hint()).toBe("↵ opens running · process the task queue there"));
+    fireEvent.change(input, { target: { value: "add rate limits" } });
+    expect(hint()).toBe("↵ drafts a new spec from this text");
+  });
+
+  it("completes with tab and picks with the arrows", async () => {
+    stubApi();
+    const input = show();
+    fireEvent.change(input, { target: { value: "sp" } });
+    expect(await screen.findAllByRole("option")).toHaveLength(2); // spec, specs
+    fireEvent.keyDown(input, { key: "Tab" });
+    expect(input.value).toBe("spec");
+    fireEvent.change(input, { target: { value: "sp" } });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "Enter" });
+    await waitFor(() => expect(window.location.hash).toBe("#/specs"));
+  });
+
+  it("recalls earlier entries with the up arrow", async () => {
+    stubApi();
+    const input = show();
+    submit(input, "loop");
+    await waitFor(() => expect(window.location.hash).toBe("#/running"));
+    submit(input, "history");
+    await waitFor(() => expect(window.location.hash).toBe("#/history"));
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(input.value).toBe("history");
+    fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(input.value).toBe("loop");
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(input.value).toBe("");
   });
 
   it("does nothing on empty text", () => {

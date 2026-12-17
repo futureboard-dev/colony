@@ -158,8 +158,9 @@ describe("⌘K", () => {
   it("goes to the chosen screen and closes", async () => {
     renderShell();
     fireEvent.keyDown(document.body, { key: "k", metaKey: true });
-    fireEvent.change(screen.getByRole("combobox"), { target: { value: "history" } });
-    fireEvent.keyDown(screen.getByRole("combobox"), { key: "Enter" });
+    const input = within(screen.getByRole("dialog")).getByRole("combobox");
+    fireEvent.change(input, { target: { value: "history" } });
+    fireEvent.keyDown(input, { key: "Enter" });
     await waitFor(() => expect(window.location.hash).toBe("#/history"));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
