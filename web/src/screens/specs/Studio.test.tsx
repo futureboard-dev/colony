@@ -125,6 +125,21 @@ describe("split", () => {
       }),
     );
   });
+
+  it("shows a loader instead of the tree while it splits", async () => {
+    const splitting = makeJob({ argv: ["spec-feature", "rate-limiting", "--split", "--force"] });
+    sessionStorage.setItem("colony.specs.job.rate-limiting", "j1");
+    show({ [SPEC]: makeSpec({ parts: PARTS }), "GET /api/jobs/j1": splitting });
+    expect(await screen.findByText(/splitting into parts/)).toBeTruthy();
+    expect(screen.queryByText(/critical path/)).toBeNull();
+  });
+
+  it("keeps the tree while another job runs", async () => {
+    sessionStorage.setItem("colony.specs.job.rate-limiting", "j1");
+    show({ [SPEC]: makeSpec({ parts: PARTS }), "GET /api/jobs/j1": makeJob() });
+    expect(await screen.findByText(/critical path/)).toBeTruthy();
+    expect(screen.queryByText(/splitting into parts/)).toBeNull();
+  });
 });
 
 describe("missing files", () => {

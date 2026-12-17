@@ -14,6 +14,7 @@ export interface Job {
   /** Null while it runs. */
   exit_code: number | null;
   error: string;
+  started_at?: string;
 }
 
 /** Body of POST /api/jobs. */

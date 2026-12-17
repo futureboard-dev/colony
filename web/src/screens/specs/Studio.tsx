@@ -55,6 +55,7 @@ export function Studio({ slug }: { slug: string }) {
   const spec = data === "missing" ? null : data;
   const doc = spec && spec.task !== null ? buildDoc(spec.task, spec.prev) : null;
   const queue = queueStatus(state, slug);
+  const splitting = job?.running && job.argv.includes("--split") ? (job.started_at ?? "") : null;
   return (
     <div ref={root} className="studio">
       <header className="studio-header">
@@ -126,6 +127,7 @@ export function Studio({ slug }: { slug: string }) {
               parts={spec.parts}
               queue={queue}
               disabled={busy || !doc}
+              splitting={splitting}
               onSplit={(force) => run(force ? { split: "true", force: "true" } : { split: "true" })}
             />
             <Launch slug={slug} hasTask={doc !== null} parts={spec.parts.length} disabled={busy} />

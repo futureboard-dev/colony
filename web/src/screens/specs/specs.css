@@ -425,6 +425,47 @@
   font: inherit;
   line-height: 1.7;
 }
+/* While a split runs: a tree types itself in, row by row, then wipes away. */
+.split .loom {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.split .loom pre {
+  color: var(--fg-faint);
+}
+.split .loom pre span {
+  display: block;
+  width: fit-content;
+  white-space: pre;
+  animation: loom 4.8s steps(16, end) infinite backwards;
+}
+.split .loom pre span:nth-child(2) {
+  animation-delay: 0.45s;
+}
+.split .loom pre span:nth-child(3) {
+  animation-delay: 0.9s;
+}
+.split .loom pre span:nth-child(4) {
+  animation-delay: 1.35s;
+}
+.split .loom p {
+  margin: 0;
+}
+@keyframes loom {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  22%,
+  78% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    opacity: 0;
+  }
+}
 .split .confirm {
   display: flex;
   flex-wrap: wrap;

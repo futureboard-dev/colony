@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { formatDuration } from "../history/sessions";
 import { Divider } from "../inbox/Divider";
 import type { QueueStatus } from "./queue";
 import { buildTree } from "./tree";
@@ -8,14 +9,24 @@ interface Props {
   parts: Part[];
   queue: QueueStatus;
   disabled: boolean;
+  /** When the running split started, or null if none runs. */
+  splitting: string | null;
   /** force replaces the existing parts. */
   onSplit: (force: boolean) => void;
 }
 
 /** The parts as a dependency tree, and the button that makes them. */
-export function Split({ parts, queue, disabled, onSplit }: Props) {
+export function Split({ parts, queue, disabled, splitting, onSplit }: Props) {
   const [confirming, setConfirming] = useState(false);
   const count = `${parts.length} ${parts.length === 1 ? "part" : "parts"}`;
+  if (splitting !== null) {
+    return (
+      <section className="split" data-stage="split" aria-label="Split">
+        <Divider label="split preview"> · splitting</Divider>
+        <Loom startedAt={splitting} />
+      </section>
+    );
+  }
   if (parts.length === 0) {
     return (
       <section className="split" data-stage="split" aria-label="Split">
@@ -85,5 +96,35 @@ export function Split({ parts, queue, disabled, onSplit }: Props) {
         </p>
       ))}
     </section>
+  );
+}
+
+/** A tree shape that stands in for the parts while they are drafted. */
+const GHOST = ["01 ░░░░░░░░░░░", " ├──▶ 02 ░░░░░░░░░", " └──▶ 03 ░░░░░░░░░░░░", "      └──▶ 04 ░░░░░░"];
+
+/** The tree being drawn, again and again, until the split ends. */
+function Loom({ startedAt }: { startedAt: string }) {
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const since = Date.parse(startedAt);
+  return (
+    <div className="loom" role="status">
+      <pre aria-hidden="true">
+        {GHOST.map((row, i) => (
+          <span key={i}>{row}</span>
+        ))}
+      </pre>
+      <p>
+        <span className="accent dot" aria-hidden="true">
+          ●
+        </span>{" "}
+        splitting into parts{" "}
+        <span className="dim">{Number.isNaN(since) ? "" : formatDuration(now - since)}</span>
+      </p>
+      <p className="dim">the tree appears here when the parts are written. This can take a few minutes.</p>
+    </div>
   );
 }
