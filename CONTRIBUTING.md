@@ -53,6 +53,30 @@ To exercise the full suite locally, install `claude` or `crush` (see
 [Prerequisites](#prerequisites)) and run `go test ./...` without `-short`. The
 rest of the suite runs everywhere and is what CI gates on.
 
+## Web Dashboard
+
+The UI served by `colony serve` lives in `web/` (React + Vite + TypeScript).
+Its build output, `pkg/server/dist/`, is committed and embedded into the
+binary, so Go contributors don't need Node.
+
+To change the UI you need Node and [pnpm](https://pnpm.io):
+
+```bash
+pnpm -C web install     # once
+pnpm -C web dev         # Vite dev server with hot reload
+```
+
+Before opening a pull request that touches `web/`:
+
+```bash
+pnpm -C web typecheck   # zero errors
+pnpm -C web test        # 100% pass
+make web                # rebuild pkg/server/dist
+```
+
+Commit the rebuilt `pkg/server/dist/` together with the source change, so the
+embedded UI matches the code.
+
 ## Code Standards
 
 - Match the style of the surrounding code.

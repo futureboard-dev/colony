@@ -90,8 +90,11 @@ colony/
 │   │
 │   ├── module/               # shared helpers (workspace, worktree, gates, io)
 │   ├── server/               # web dashboard: HTTP API, events, embedded UI
+│   │   └── dist/              # built web UI (committed; embedded via //go:embed)
 │   ├── storage/              # sqlite-backed task storage
 │   └── output/               # terminal output formatting
+│
+├── web/                       # web dashboard source (React + Vite); `make web` builds into pkg/server/dist
 │
 └── .colony/                  # per-project state (created by `colony init`)
     └── config.json
@@ -236,6 +239,7 @@ colony version
 
 > `make install` symlinks `~/.local/bin/colony` → `./colony` in this repo.
 > After any code change, run `make build` — the symlink picks it up immediately.
+> After a change under `web/`, run `make web` first (needs Node and pnpm).
 
 ### Usage
 
@@ -293,6 +297,37 @@ machine only.
 
 Requires an initialized project (`colony init`). It can run at the same time as
 `colony tui`.
+
+The dashboard has four screens, plus two overlays:
+
+| Screen    | What it's for |
+| --------- | ------------- |
+| `inbox`   | Home. Tasks that need you (blocked tasks, then pull requests to review), the hive of all tasks, live agent lanes, and the prompt. A blocked task's card runs a diagnosis and offers `f` let it fix, `t` tell it (a hint), `e` escalate (another tool or model), `s` skip. |
+| `specs`   | Spec studio: draft → annotate → split → launch. Write or revise a spec, leave notes on lines, preview the split, then launch it as `queue + loop` (split parts in dependency order, or the whole spec unsplit), `craft`, or `swarm`. |
+| `running` | Loop controls (start with last args, stop after current, kill), task lanes and the dependency graph of a split spec. |
+| `history` | Past loop sessions with their step timeline. Deleted tasks stay visible here and in the hive (the loop, TUI and CLI skip them). |
+| task drawer | Opened from any task: `r` retry, `b` block, `d` mark done, `x` delete. |
+| agent pane  | Live log of one agent: `esc` stop, `c` continue with a message, `f` follow. |
+
+While any task is blocked, a warning strip across the top shows how long it has
+been halted and links to it.
+
+**The inbox prompt.** What Enter does depends on what you type; the line under
+the prompt says which:
+
+- plain text — ask the AI about the loop. A question is about the task whose id
+  it starts with, else the open conversation, else the only active task, else
+  the loop log alone.
+- a task id — open that task.
+- `/<command>` — `spec`, `loop`, `craft`, `swarm`, or a screen name.
+- `/spec <text>` — draft a new spec from the text.
+
+Tab completes, ↑ recalls history. `⌘K` (or `Ctrl+K`) opens the same commands
+from any screen.
+
+The UI is built from `web/` into `pkg/server/dist/`, which is committed, so a
+plain `go build` serves the current UI. See [CONTRIBUTING.md](CONTRIBUTING.md#web-dashboard)
+to work on it.
 
 ### Code review (`colony review`)
 
