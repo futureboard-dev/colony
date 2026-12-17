@@ -135,6 +135,63 @@ describe("prompt", () => {
     expect(input.value).toBe("");
   });
 
+  describe("asking the AI", () => {
+    const answer = { answer: "lint failed on an unused var", cli: "crush", model: "deepseek-chat" };
+
+    it("asks about the only blocked task and shows who answered", async () => {
+      const calls = stubApi({ "POST /api/ask": answer });
+      const input = show();
+      TestEventSource.latest.send("state", makeState([blockedTask]));
+      submit(input, "? why did it stop");
+      expect(await screen.findByText("lint failed on an unused var")).toBeTruthy();
+      expect(screen.getByText("crush · deepseek-chat")).toBeTruthy();
+      expect(calls.find((c) => c.path === "/api/ask")?.body).toEqual({
+        question: "why did it stop",
+        task: "T-039",
+        history: [],
+      });
+      expect(input.value).toBe("");
+    });
+
+    it("sends earlier turns with a follow-up, then closes on esc", async () => {
+      const calls = stubApi({ "POST /api/ask": answer });
+      const input = show();
+      submit(input, "? anything stuck");
+      await screen.findByText(answer.answer);
+      submit(input, "? and then");
+      await waitFor(() => expect(calls.filter((c) => c.path === "/api/ask")).toHaveLength(2));
+      expect(calls.at(-1)?.body).toEqual({
+        question: "and then",
+        task: "",
+        history: [{ question: "anything stuck", answer: answer.answer }],
+      });
+      fireEvent.keyDown(input, { key: "Escape" });
+      expect(screen.queryByLabelText("AI answers")).toBeNull();
+    });
+
+    it("shows why there is no answer", async () => {
+      stubApi({ "POST /api/ask": refuse(500, "ask: crush not installed") });
+      submit(show(), "? why");
+      expect(await screen.findByText("ask: crush not installed")).toBeTruthy();
+    });
+
+    it("sends an edited answer as the blocked task's hint", async () => {
+      const calls = stubApi({ "POST /api/ask": answer, "POST /api/tasks/T-039/fix": blockedTask });
+      const input = show();
+      TestEventSource.latest.send("state", makeState([blockedTask]));
+      submit(input, "? why");
+      fireEvent.click(await screen.findByRole("button", { name: "send as hint to T-039…" }));
+      fireEvent.change(screen.getByLabelText(/hint for T-039/), { target: { value: "remove the unused var" } });
+      fireEvent.click(screen.getByRole("button", { name: "send and retry" }));
+      expect(await screen.findByText(/T-039 is back in the queue/)).toBeTruthy();
+      expect(calls.at(-1)).toEqual({
+        method: "POST",
+        path: "/api/tasks/T-039/fix",
+        body: { mode: "hint", hint: "remove the unused var" },
+      });
+    });
+  });
+
   it("does nothing on empty text", () => {
     const calls = stubApi();
     submit(show(), "  ");

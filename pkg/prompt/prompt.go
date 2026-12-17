@@ -44,6 +44,9 @@ var specFeatureReviseTmpl string
 //go:embed spec_split.md
 var specSplitTmpl string
 
+//go:embed ask.md
+var askTmpl string
+
 // ModulePrompts exposes the module-prompts directory as an embedded filesystem.
 //
 //go:embed module-prompts
@@ -173,4 +176,32 @@ func SpecSplit(spec, files, conventions string) (string, error) {
 		return "", err
 	}
 	return buf.String(), nil
+}
+
+// AskTask is what an ask prompt shows of the task the question is about.
+type AskTask struct {
+	ID, Description, State, Branch, LastFeedback, ReviewFeedback string
+	CycleCount                                                   int
+}
+
+// AskTurn is an earlier question and its answer in the same conversation.
+type AskTurn struct{ Question, Answer string }
+
+// AskInput is the context of a question about the loop. Task is nil for a
+// question about the loop log alone; Worktree says the agent runs in the
+// task's worktree.
+type AskInput struct {
+	Question string
+	Task     *AskTask
+	Base     string
+	Diff     string
+	AgentLog string
+	LoopLog  string
+	History  []AskTurn
+	Worktree bool
+}
+
+// Ask renders the prompt answering a question about the loop's work.
+func Ask(in AskInput) (string, error) {
+	return render(askTmpl, in)
 }

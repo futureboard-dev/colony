@@ -6,7 +6,14 @@ export type Intent =
   | { kind: "empty" }
   | { kind: "command"; command: Command }
   | { kind: "task"; task: Task }
+  | { kind: "ask"; question: string; task: Task | null; followUp: boolean }
   | { kind: "draft" };
+
+/** An open conversation's task: null when it is about the loop log alone. */
+export type Conversation = { task: Task | null } | null;
+
+/** States in which a task is being worked on or waits for the user. */
+const ACTIVE = ["running", "blocked", "needs-fix"];
 
 /** A completion shown above the prompt; value replaces the text. */
 export interface Suggestion {
@@ -16,8 +23,18 @@ export interface Suggestion {
 
 const MAX_SUGGESTIONS = 6;
 
-/** Resolves typed text: a command name, then a task id, else a spec draft. */
-export function intentOf(text: string, commands: Command[], tasks: Task[]): Intent {
+/**
+ * Resolves typed text: a question after "?", a command name, a task id, else
+ * a spec draft. A question is about the task named after the "?", else the
+ * open conversation's, else the only active task, else the loop log alone.
+ */
+export function intentOf(
+  text: string,
+  commands: Command[],
+  tasks: Task[],
+  conversation: Conversation = null,
+): Intent {
+  if (text.trim().startsWith("?")) return askIntent(text.trim().slice(1).trim(), tasks, conversation);
   const input = text.trim().toLowerCase();
   if (!input) return { kind: "empty" };
   const command = commands.find((c) => c.name === input);
@@ -27,17 +44,33 @@ export function intentOf(text: string, commands: Command[], tasks: Task[]): Inte
   return { kind: "draft" };
 }
 
+function askIntent(rest: string, tasks: Task[], conversation: Conversation): Intent {
+  const [first = "", ...words] = rest.split(/\s+/);
+  const named = tasks.find((t) => t.id.toLowerCase() === first.toLowerCase());
+  if (named) return { kind: "ask", question: words.join(" "), task: named, followUp: false };
+  if (conversation) return { kind: "ask", question: rest, task: conversation.task, followUp: true };
+  const active = tasks.filter((t) => ACTIVE.includes(t.state));
+  return { kind: "ask", question: rest, task: active.length === 1 ? active[0]! : null, followUp: false };
+}
+
 /** The line under the prompt saying what Enter will do. */
 export function hintFor(intent: Intent): string {
   switch (intent.kind) {
     case "empty":
-      return "a command or task id, or describe a feature to draft a spec · tab completes · ↑ history";
+      return "a command or task id, ? to ask the AI, or describe a feature to draft a spec · tab completes · ↑ history";
     case "command": {
       const { name, opens, summary } = intent.command;
       return name === opens ? `↵ opens ${opens}` : `↵ opens ${opens} · ${summary} there`;
     }
     case "task":
       return `↵ opens ${intent.task.id} · ${intent.task.description} (${intent.task.state})`;
+    case "ask": {
+      const { question, task, followUp } = intent;
+      if (!question) return "type your question after ? · “? T-039 …” asks about one task";
+      if (followUp) return `↵ asks a follow-up about ${task ? task.id : "the loop log"}`;
+      if (task) return `↵ asks the AI about ${task.id} (${task.state}) · it reads the log, worktree and diff`;
+      return "↵ asks the AI about the loop log · “? T-039 …” asks about one task";
+    }
     case "draft":
       return "↵ drafts a new spec from this text";
   }

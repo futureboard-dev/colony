@@ -434,6 +434,89 @@
   border-bottom-width: 2px;
   font-size: 11px;
 }
+.ask-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 50vh;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  overflow-y: auto;
+  border: 1px solid var(--line-2);
+  background: var(--bg-panel);
+}
+.ask-panel .caption {
+  display: flex;
+  justify-content: space-between;
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+.ask-panel .close {
+  border: 0;
+  background: transparent;
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+.ask-panel .turns {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.ask-panel .question {
+  color: var(--fg);
+  font-weight: 700;
+}
+.ask-panel .chevron {
+  color: var(--accent);
+}
+.ask-panel .answer {
+  margin-top: 6px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.ask-panel .by,
+.ask-panel .thinking {
+  margin-top: 4px;
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+.ask-panel .thinking {
+  color: var(--accent);
+}
+.ask-panel .actions {
+  display: flex;
+  gap: 8px;
+}
+.ask-panel button:not(.close) {
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid var(--line-2);
+  background: transparent;
+  font-size: 12px;
+}
+.ask-panel .primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+  font-weight: 700;
+}
+.ask-panel .hint-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+.ask-panel textarea {
+  margin-bottom: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-2);
+  background: var(--bg-raised);
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  resize: vertical;
+}
 .inbox-prompt .hint {
   margin-top: 6px;
   color: var(--fg-dim);

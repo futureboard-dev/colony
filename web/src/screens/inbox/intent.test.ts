@@ -29,6 +29,38 @@ describe("intentOf", () => {
   });
 });
 
+describe("asking", () => {
+  const running = makeTask({ id: "T-041", description: "cache", state: "running" });
+  const ask = (text: string, list = tasks, conversation: Parameters<typeof intentOf>[3] = null) =>
+    intentOf(text, commands, list, conversation);
+
+  it("is about the task named after the ?", () => {
+    expect(ask("? t-040 why so slow")).toMatchObject({ question: "why so slow", task: { id: "T-040" } });
+  });
+
+  it("is about the only active task, else the loop log", () => {
+    expect(ask("?why")).toMatchObject({ question: "why", task: { id: "T-039" } });
+    expect(ask("? why", [...tasks, running])).toMatchObject({ task: null });
+  });
+
+  it("keeps the open conversation's task for a follow-up", () => {
+    expect(ask("? and then?", [...tasks, running], { task: running })).toMatchObject({
+      question: "and then?",
+      task: { id: "T-041" },
+      followUp: true,
+    });
+    expect(hintFor(ask("? more", tasks, { task: null }))).toBe("↵ asks a follow-up about the loop log");
+  });
+
+  it("says what the AI will read", () => {
+    expect(hintFor(ask("? why"))).toBe(
+      "↵ asks the AI about T-039 (blocked) · it reads the log, worktree and diff",
+    );
+    expect(hintFor(ask("?"))).toMatch(/^type your question after \?/);
+    expect(suggestionsFor("?sp", commands, tasks)).toEqual([]);
+  });
+});
+
 describe("hintFor", () => {
   it("names the screen a command opens and what to do there", () => {
     expect(hintFor(intentOf("loop", commands, tasks))).toBe(

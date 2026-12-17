@@ -79,6 +79,7 @@ func (a *actions) register(mux *http.ServeMux) {
 		"GET /api/agents/{task}/log":            a.getAgentLog,
 		"POST /api/tasks/{id}/stop":             a.stopTask,
 		"POST /api/tasks/{id}/continue":         a.continueTask,
+		"POST /api/ask":                         a.ask,
 	} {
 		mux.Handle(pattern, h)
 	}
