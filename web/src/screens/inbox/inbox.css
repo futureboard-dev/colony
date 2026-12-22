@@ -370,10 +370,19 @@
 .inbox .log-tail {
   flex: 1;
 }
-/* Takes the height left on the page; the lines scroll inside it. */
+/*
+ * Takes the height left on the page; the lines scroll inside it. Reversed, the
+ * box starts at its end and stays there, unless the user scrolls up.
+ */
 .inbox .log-tail .lines {
+  display: flex;
   flex: 1 0 240px;
+  flex-direction: column-reverse;
   overflow-y: auto;
+}
+/* Keeps a short log at the top. */
+.inbox .log-tail .lines > div {
+  margin-bottom: auto;
 }
 .log-tail .caption {
   display: flex;

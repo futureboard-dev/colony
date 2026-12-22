@@ -41,14 +41,14 @@ it("shows the state once it arrives", () => {
 });
 
 describe("log tail", () => {
-  it("shows every line, newest first, without blank ones", () => {
+  it("shows every line, newest last, without blank ones", () => {
     stubApi();
     show();
     expect(screen.getByText("no output yet")).toBeTruthy();
     ["1", "2", "", "3", "4", "5", "6", "\x1b[0m"].forEach((line, i) =>
       TestEventSource.latest.send("log", { line }, i + 1),
     );
-    expect(lines()).toEqual(["6", "5", "4", "3", "2", "1"].map((n) => `build  ${n}`));
+    expect(lines()).toEqual(["1", "2", "3", "4", "5", "6"].map((n) => `build  ${n}`));
   });
 
   it("says when the stream is down", () => {
