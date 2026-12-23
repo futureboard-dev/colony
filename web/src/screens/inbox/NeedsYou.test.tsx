@@ -1,7 +1,10 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { EventsProvider } from "../../app/events";
 import type { Task } from "../../app/types";
+import { TestEventSource } from "../../test/eventSource";
 import { blockedTask, makeState, makeTask } from "../../test/fixtures";
+import { makeJob } from "../specs/testData";
 import { NeedsYou } from "./NeedsYou";
 import { SKIPPED_KEY } from "./skipped";
 import { refuse, stubApi } from "./testApi";
@@ -16,7 +19,7 @@ const blocked = makeTask({
 const later = "2026-12-12T09:40:00Z";
 
 const show = (...tasks: Task[]) => {
-  const view = render(<NeedsYou state={makeState(tasks)} />);
+  const view = render(<NeedsYou state={makeState(tasks)} />, { wrapper: EventsProvider });
   return {
     update: (...next: Task[]) => view.rerender(<NeedsYou state={makeState(next)} />),
     unmount: view.unmount,
@@ -27,7 +30,10 @@ const press = (key: string, target: Element = card(), init = {}) =>
   fireEvent.keyDown(target, { key, ...init });
 const button = (name: RegExp) => screen.getByRole<HTMLButtonElement>("button", { name });
 
-beforeEach(() => sessionStorage.clear());
+beforeEach(() => {
+  sessionStorage.clear();
+  TestEventSource.install();
+});
 
 describe("blocked card", () => {
   it("shows the task, and can be focused by the panic strip", () => {
@@ -41,9 +47,9 @@ describe("blocked card", () => {
   });
 
   it.each([
-    ["a click", () => fireEvent.click(button(/^f · let it fix/))],
+    ["a click", () => fireEvent.click(button(/^f · requeue fix/))],
     ["the f key", () => press("f")],
-  ])("lets it fix on %s", async (_, trigger) => {
+  ])("requeues it on %s", async (_, trigger) => {
     const calls = stubApi({ [FIX]: {} });
     show(blocked);
     trigger();
@@ -137,6 +143,71 @@ describe("blocked card", () => {
     press("f");
     expect(await screen.findByText("task T-039 is running, not blocked")).toBeTruthy();
     await waitFor(() => expect(button(/^f/).disabled).toBe(false));
+  });
+});
+
+describe("retry review", () => {
+  const built = { ...blocked, branch: "agent/t-039" };
+  const job = makeJob({ cmd: "loop retry-review", argv: ["loop", "retry-review", "T-039"] });
+  const start = "POST /api/jobs";
+  const get = "GET /api/jobs/j1";
+  const send = (data: unknown) => TestEventSource.latest.send("job", data);
+
+  it.each([
+    ["a click", () => fireEvent.click(button(/^v · retry review/))],
+    ["the v key", () => press("v")],
+  ])("runs on %s, and locks the card until it ends", async (_, trigger) => {
+    const calls = stubApi({ [start]: job, [get]: job });
+    show(built);
+    trigger();
+    await screen.findByText("colony loop retry-review T-039");
+    expect(calls[0]).toEqual({
+      method: "POST",
+      path: "/api/jobs",
+      body: { cmd: "loop retry-review", args: ["T-039"] },
+    });
+    send({ id: "j1", line: "retrying review", seq: 1 });
+    expect(screen.getByText("retrying review")).toBeTruthy();
+    press("f");
+    press("v");
+    expect(calls.filter((c) => c.method === "POST")).toHaveLength(1);
+    send({ id: "j1", exit_code: 0, error: "" });
+    expect(screen.getByText(/^review finished/)).toBeTruthy();
+    expect(button(/^f/).disabled).toBe(false);
+  });
+
+  it("shows a failure and why it was refused", async () => {
+    stubApi({ [start]: job, [get]: job });
+    show(built);
+    press("v");
+    await screen.findByText("colony loop retry-review T-039");
+    send({ id: "j1", exit_code: 1, error: "exit status 1" });
+    expect(screen.getByText(/^failed: exit status 1/)).toBeTruthy();
+    stubApi({ [start]: refuse(409, "the loop is already running") });
+    press("v");
+    expect(await screen.findByText("the loop is already running")).toBeTruthy();
+  });
+
+  it("is still followed after leaving the inbox, but only while it runs", async () => {
+    stubApi({ [start]: job, [get]: job });
+    const first = show(built);
+    press("v");
+    await screen.findByText("colony loop retry-review T-039");
+    first.unmount();
+    const second = show(built);
+    await screen.findByText("colony loop retry-review T-039");
+    expect(button(/^f/).disabled).toBe(true);
+    second.unmount();
+    const calls = stubApi({ [get]: { ...job, running: false, exit_code: 0 } });
+    show(built);
+    await waitFor(() => expect(calls).toHaveLength(1));
+    await act(async () => {});
+    expect(screen.queryByText(/^review finished/)).toBeNull();
+  });
+
+  it("is not offered for a task that was never built", () => {
+    show(blocked);
+    expect(screen.queryByRole("button", { name: /retry review/ })).toBeNull();
   });
 });
 

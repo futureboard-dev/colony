@@ -24,7 +24,7 @@ export function Running({ params }: ScreenProps) {
   const { data: runs, error } = usePolled(fetchRuns);
   return (
     <div className="running">
-      {state && <LoopControls loop={state.loop} />}
+      {state && <LoopControls state={state} />}
       {error && (
         <p role="status" className="error">
           {error}

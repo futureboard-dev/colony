@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { EventsProvider } from "../../app/events";
 import { routes } from "../../app/routes";
 import { TestEventSource } from "../../test/eventSource";
-import { blockedTask, makeState } from "../../test/fixtures";
+import { blockedTask, makeState, makeTask } from "../../test/fixtures";
 import { Inbox } from "./Inbox";
 import { refuse, stubApi } from "./testApi";
 
@@ -38,6 +38,37 @@ it("shows the state once it arrives", () => {
   TestEventSource.latest.send("state", makeState([blockedTask]));
   expect(screen.getByRole("article")).toBeTruthy();
   expect(screen.getByRole("link", { name: /T-039 .* blocked/ })).toBeTruthy();
+});
+
+describe("loop controls", () => {
+  it("starts the loop for queued tasks with l", async () => {
+    const calls = stubApi({
+      "GET /api/loop/args": { args: ["loop", "--parallel", "2"] },
+      "POST /api/loop/start": { argv: [] },
+    });
+    show();
+    const tasks = [makeTask({ state: "needs-fix" }), makeTask({ id: "T-041" }), blockedTask];
+    TestEventSource.latest.send("state", makeState(tasks, { loop: { label: "idle", pid: 0 } }));
+    expect(screen.getByText("2 queued, waiting for the loop to start")).toBeTruthy();
+    await screen.findByText("colony loop --parallel 2");
+    fireEvent.keyDown(document.body, { key: "l" });
+    await screen.findByText("start requested");
+    expect(calls.at(-1)).toEqual({
+      method: "POST",
+      path: "/api/loop/start",
+      body: { fields: { parallel: "2" } },
+    });
+  });
+
+  it("stops the loop by button only, as s skips a card", async () => {
+    const calls = stubApi({ "GET /api/loop/args": { args: ["loop"] }, "POST /api/loop/stop": {} });
+    show();
+    TestEventSource.latest.send("state", makeState([blockedTask]));
+    fireEvent.keyDown(document.body, { key: "s" });
+    expect(calls.filter((c) => c.method === "POST")).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "stop after current" }));
+    expect(await screen.findByText("stopping after the current task")).toBeTruthy();
+  });
 });
 
 describe("log tail", () => {

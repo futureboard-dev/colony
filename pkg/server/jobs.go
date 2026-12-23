@@ -25,6 +25,8 @@ const (
 	eventJob = "job"
 	// uploadsDir holds uploaded requirement files, inside the spec directory.
 	uploadsDir = "uploads"
+	// retryReviewCmd is the job that reviews a blocked task again.
+	retryReviewCmd = "loop retry-review"
 )
 
 // jobPathFlags names, for each command a job may run, the flags holding a path.
@@ -34,6 +36,7 @@ var jobPathFlags = map[string][]string{
 	"craft":            {"spec", "resume", "continue"},
 	"swarm":            {"spec"},
 	"task add --group": {"group"},
+	retryReviewCmd:     nil,
 }
 
 // job is one colony subprocess started from the browser.
@@ -131,12 +134,24 @@ func (a *actions) startJob(r *http.Request) (any, error) {
 		return nil, err
 	}
 	j := &job{id: id, cmd: req.Cmd, argv: argv, started: time.Now(), runner: control.NewRunner()}
-	if req.Cmd == "spec-feature" {
+	switch req.Cmd {
+	case "spec-feature":
 		j.spec = req.Args[0]
+	case retryReviewCmd:
+		if err := a.checkReviewable(req.Args[0]); err != nil {
+			return nil, err
+		}
 	}
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	if j.cmd == retryReviewCmd {
+		// An approved review merges and lands the task, which the CLI only
+		// coordinates within one process.
+		if err := a.landingBusyLocked(); err != nil {
+			return nil, err
+		}
+	}
 	if j.spec != "" && a.specBusyLocked(j.spec) {
 		return nil, failf(http.StatusConflict, "a job is already running on spec %q", j.spec)
 	}
@@ -159,6 +174,22 @@ func (a *actions) startJob(r *http.Request) (any, error) {
 	a.jobs[id] = j
 	go a.followJob(j, staging, len(req.Files) > 0)
 	return j.json(), nil
+}
+
+// checkReviewable makes sure a task is blocked and has been built, so that
+// there is something to review again.
+func (a *actions) checkReviewable(id string) error {
+	t, err := a.findTask(id)
+	if err != nil {
+		return err
+	}
+	if t.State != "blocked" {
+		return failf(http.StatusConflict, "task %s is %s, not blocked", t.ID, t.State)
+	}
+	if t.Branch == "" {
+		return failf(http.StatusConflict, "task %s has not been built yet, so there is nothing to review", t.ID)
+	}
+	return nil
 }
 
 // jobArgv validates the request and builds the job's command line.

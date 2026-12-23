@@ -33,6 +33,14 @@
   gap: 10px 14px;
   align-items: center;
 }
+.loop-controls .dim,
+.loop-controls [role="status"] {
+  color: var(--fg-dim);
+  font-size: 12px;
+}
+.loop-controls .error[role="status"] {
+  color: var(--alarm-text);
+}
 .loop-controls .active {
   color: var(--accent);
 }

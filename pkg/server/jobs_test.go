@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/futureboard-dev/colony/pkg/storage"
 )
 
 // startSpecServer starts a server whose project has the spec "pay".
@@ -271,4 +273,49 @@ func TestJobStartFailure(t *testing.T) {
 	if left, err := os.ReadDir(filepath.Join(ts.colonyDir, uploadsDir)); err != nil || len(left) != 0 {
 		t.Errorf("uploads left behind: %v, %v", left, err)
 	}
+}
+
+func TestJobRetryReview(t *testing.T) {
+	ts := startServer(t, seedTasks(t,
+		storage.Task{ID: "built", State: "blocked", Branch: "agent/built"},
+		storage.Task{ID: "other", State: "blocked", Branch: "agent/other"},
+		storage.Task{ID: "unbuilt", State: "blocked"},
+		storage.Task{ID: "open", State: "open", Branch: "agent/open"}))
+	client := ts.login(t)
+	review := func(id string) jobRequest { return jobRequest{Cmd: retryReviewCmd, Args: []string{id}} }
+
+	for name, tc := range map[string]struct {
+		req  jobRequest
+		want int
+	}{
+		"unknown task": {review("nope"), http.StatusNotFound},
+		"not blocked":  {review("open"), http.StatusConflict},
+		"never built":  {review("unbuilt"), http.StatusConflict},
+		"no task":      {jobRequest{Cmd: retryReviewCmd}, http.StatusBadRequest},
+		"flag as task": {review("--help"), http.StatusBadRequest},
+	} {
+		t.Run("rejects "+name, func(t *testing.T) {
+			ts.call(t, client, "POST", "/api/jobs", tc.req, tc.want, nil)
+		})
+	}
+	t.Run("excludes other reviews and the loop while it runs", func(t *testing.T) {
+		release := holdStub(t)
+		var started jobJSON
+		ts.call(t, client, "POST", "/api/jobs", review("built"), http.StatusOK, &started)
+		ts.call(t, client, "POST", "/api/jobs", review("other"), http.StatusConflict, nil)
+		ts.call(t, client, "POST", "/api/loop/start", nil, http.StatusConflict, nil)
+		release()
+		done := ts.waitJob(t, client, started.ID)
+		if got, want := childArgv(t, done.Lines), []string{"loop", "retry-review", "built"}; !slices.Equal(got, want) {
+			t.Errorf("child argv %q, want %q", got, want)
+		}
+	})
+	t.Run("refused while the loop runs", func(t *testing.T) {
+		release := holdStub(t)
+		events := openEvents(t, ts, client, "")
+		ts.call(t, client, "POST", "/api/loop/start", nil, http.StatusOK, nil)
+		ts.call(t, client, "POST", "/api/jobs", review("built"), http.StatusConflict, nil)
+		release()
+		waitLogPrefix(t, events, "✓ loop finished")
+	})
 }

@@ -42,6 +42,8 @@ export interface JobControl {
 /** The server keeps as many. */
 const LINE_LIMIT = 2000;
 
+const SPEC_FEATURE = "spec-feature";
+
 const storageKey = (slug: string) => `colony.specs.job.${slug}`;
 
 /**
@@ -49,9 +51,15 @@ const storageKey = (slug: string) => `colony.specs.job.${slug}`;
  * called once when it ends, unless the component is gone by then.
  *
  * With a slug it also picks up spec-feature jobs on that spec which were
- * started before the component was shown, or by another screen.
+ * started before the component was shown, or by another screen. The same goes
+ * for another cmd, whose first argument is then the slug; only running ones
+ * are picked up, because an old result says nothing about the slug as it is now.
  */
-export function useJob(onExit: (job: Job) => void, slug?: string): JobControl {
+export function useJob(
+  onExit: (job: Job) => void,
+  slug?: string,
+  cmd = SPEC_FEATURE,
+): JobControl {
   const { subscribe, error: disconnected } = useEvents();
   const [job, setJob] = useState<Job | null>(null);
   const [starting, setStarting] = useState(false);
@@ -105,7 +113,9 @@ export function useJob(onExit: (job: Job) => void, slug?: string): JobControl {
       seen.add(id);
       try {
         const found = await api<Job>(`/api/jobs/${id}`);
-        if (found.cmd === "spec-feature" && found.argv[1] === slug) update(found);
+        const about = found.argv[cmd.split(" ").length];
+        if (found.cmd !== cmd || about !== slug) return;
+        if (found.running || cmd === SPEC_FEATURE) update(found);
       } catch {
         // Nothing to show for a job that cannot be read.
       }
@@ -126,7 +136,7 @@ export function useJob(onExit: (job: Job) => void, slug?: string): JobControl {
         void refresh(event.id);
       }
     });
-  }, [subscribe, refresh, update, slug]);
+  }, [subscribe, refresh, update, slug, cmd]);
 
   // Events are not replayed after the connection was lost.
   useEffect(() => {
