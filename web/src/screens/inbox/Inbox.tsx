@@ -1,4 +1,5 @@
 import { useEvents } from "../../app/events";
+import { LoopControls } from "../running/LoopControls";
 import { AgentLanes } from "./AgentLanes";
 import { Hive } from "./Hive";
 import { LogTail } from "./LogTail";
@@ -11,6 +12,8 @@ export function Inbox() {
   const { state } = useEvents();
   return (
     <div className="inbox">
+      {/* Without a key for stop: s skips a card, and a second s would stop the loop. */}
+      {state && <LoopControls state={state} stopKey={false} />}
       {state && (
         <div className="top">
           <NeedsYou state={state} />

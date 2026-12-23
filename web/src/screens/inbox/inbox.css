@@ -98,6 +98,12 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
 }
+.blocked-card .job .accent {
+  color: var(--accent);
+}
+.blocked-card .job .alarm {
+  color: var(--alarm);
+}
 .blocked-card .actions {
   display: flex;
   flex-wrap: wrap;

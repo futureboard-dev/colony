@@ -15,11 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   agent lanes, and a warning strip that times how long a task has been halted.
 - Blocked tasks can be diagnosed, fixed, given a hint, escalated to another
   tool or model, or skipped from the dashboard.
+- Blocked tasks can have only their review run again from the inbox, without
+  starting the loop.
 - Inbox prompt: plain text asks the AI about the loop or a task, `/` runs a
   command, `/spec <text>` drafts a spec; with completion and history.
 - Spec studio: draft, annotate, split and launch a spec as `queue + loop`
   (split, or the whole spec unsplit), `craft` or `swarm`.
-- Running screen: loop start/stop/kill, task lanes and dependency graph.
+- Loop start/stop/kill on the inbox and the running screen.
+- Running screen: task lanes and dependency graph.
 - History screen and agent pane with live logs, stop and continue.
 - `make web` builds the UI from `web/` into `pkg/server/dist/`.
 

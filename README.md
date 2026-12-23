@@ -304,7 +304,7 @@ The dashboard has four screens, plus two overlays:
 
 | Screen    | What it's for |
 | --------- | ------------- |
-| `inbox`   | Home. Tasks that need you (blocked tasks, then pull requests to review), the hive of all tasks, live agent lanes, and the prompt. A blocked task's card runs a diagnosis and offers `f` let it fix, `t` tell it (a hint), `e` escalate (another tool or model), `s` skip. |
+| `inbox`   | Home. Tasks that need you (blocked tasks, then pull requests to review), the hive of all tasks, the loop controls (`l` starts it), live agent lanes, and the prompt. A blocked task's card runs a diagnosis and offers `f` requeue for the loop to fix, `t` the same with a hint, `e` the same with another tool or model, `v` retry only the review now (needs no loop, and the loop must not be running), `s` skip. |
 | `specs`   | Spec studio: draft → annotate → split → launch. Write or revise a spec, leave notes on lines, preview the split, then launch it as `queue + loop` (split parts in dependency order, or the whole spec unsplit), `craft`, or `swarm`. |
 | `running` | Loop controls (start with last args, stop after current, kill), task lanes and the dependency graph of a split spec. |
 | `history` | Past loop sessions with their step timeline. Deleted tasks stay visible here and in the hive (the loop, TUI and CLI skip them). |

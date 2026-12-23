@@ -5,10 +5,18 @@ import { errorText } from "../inbox/errors";
 import { useLoad } from "../specs/useSpecs";
 import { useShortcuts } from "../task/useShortcuts";
 import { loopFields } from "./boards";
+import "./running.css";
+
+interface Props {
+  state: State;
+  /** Whether s stops the loop; the button always does. */
+  stopKey?: boolean;
+}
 
 /** The loop's status, with the buttons to stop, kill and start it. */
-export function LoopControls({ loop }: { loop: State["loop"] }) {
-  const { label, pid } = loop;
+export function LoopControls({ state, stopKey = true }: Props) {
+  const { label, pid } = state.loop;
+  const queued = state.tasks.filter((t) => t.state === "open" || t.state === "needs-fix").length;
   const running = label === "running";
   // It may have been started with other arguments since, so ask again then.
   const loadArgs = useCallback(
@@ -46,7 +54,7 @@ export function LoopControls({ loop }: { loop: State["loop"] }) {
   const start =
     args && (() => void send("/api/loop/start", "start requested", { fields: loopFields(args) }));
   // A capital K, as in the TUI, so that a mistyped k does not end the run.
-  useShortcuts(running ? { s: stop, K: kill } : { l: start ?? undefined }, "screen");
+  useShortcuts(running ? { s: stopKey ? stop : undefined, K: kill } : { l: start ?? undefined }, "screen");
 
   const problem = error ?? argsError;
   return (
@@ -63,7 +71,7 @@ export function LoopControls({ loop }: { loop: State["loop"] }) {
         <>
           <span className="dim">pid {pid}</span>
           <button type="button" disabled={sending} onClick={stop}>
-            s · stop after current
+            {stopKey && "s · "}stop after current
           </button>
           <button type="button" className="danger" disabled={sending} onClick={kill}>
             K · kill
@@ -74,6 +82,7 @@ export function LoopControls({ loop }: { loop: State["loop"] }) {
           <button type="button" disabled={sending || !start} onClick={start ?? undefined}>
             l · start with last args
           </button>
+          {queued > 0 && <span>{queued} queued, waiting for the loop to start</span>}
           {args && <span className="dim">colony {args.join(" ")}</span>}
         </>
       )}

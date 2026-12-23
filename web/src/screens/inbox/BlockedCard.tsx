@@ -11,6 +11,9 @@ import { api } from "../../app/api";
 import { isTyping } from "../../app/keys";
 import { shortId } from "../../app/state";
 import type { Task } from "../../app/types";
+import { JobProgress } from "../specs/JobProgress";
+import { useJob, type Job } from "../specs/useJob";
+import "../specs/specs.css"; // the job
 import { errorText } from "./errors";
 import { blockMeta, storedDiagnosis, taskHref, taskTitle, type Diagnosis } from "./tasks";
 
@@ -29,6 +32,8 @@ interface DiagnosisResponse {
   error: string;
 }
 
+const RETRY_REVIEW = "loop retry-review";
+
 interface Props {
   task: Task;
   onSkip: () => void;
@@ -44,7 +49,8 @@ export function BlockedCard({ task, onSkip }: Props) {
   // state event, and returns to normal if the task is blocked again by then.
   const [sent, setSent] = useState<string | null>(null);
   const wasSent = sent !== null && sent === task.updated_at;
-  const locked = sending || wasSent;
+  const review = useJob(() => {}, task.id, RETRY_REVIEW);
+  const locked = sending || wasSent || review.busy;
   const url = `/api/tasks/${encodeURIComponent(task.id)}`;
 
   async function fix(body: Fix) {
@@ -62,6 +68,13 @@ export function BlockedCard({ task, onSkip }: Props) {
     }
   }
 
+  function retryReview() {
+    if (locked) return;
+    setError(null);
+    closeForm();
+    void review.start({ cmd: RETRY_REVIEW, args: [task.id] });
+  }
+
   function closeForm() {
     setForm(null);
     // Keep the shortcuts working after the focused field is gone.
@@ -69,9 +82,11 @@ export function BlockedCard({ task, onSkip }: Props) {
   }
 
   const actions = [
-    { key: "f", verb: "let it fix", run: () => void fix({ mode: "retry" }) },
-    { key: "t", verb: "tell it…", run: () => setForm("hint") },
-    { key: "e", verb: "escalate", run: () => setForm("escalate") },
+    { key: "f", verb: "requeue fix", run: () => void fix({ mode: "retry" }) },
+    { key: "t", verb: "requeue with hint…", run: () => setForm("hint") },
+    { key: "e", verb: "requeue with another model…", run: () => setForm("escalate") },
+    // Without a branch the task was never built, so there is nothing to review.
+    ...(task.branch ? [{ key: "v", verb: "retry review", run: retryReview }] : []),
     { key: "s", verb: "skip", run: onSkip },
   ];
 
@@ -132,6 +147,12 @@ export function BlockedCard({ task, onSkip }: Props) {
           onCancel={closeForm}
         />
       )}
+      {review.job && !wasSent && <ReviewProgress job={review.job} />}
+      {review.error && (
+        <p role="status" className="error">
+          {review.error}
+        </p>
+      )}
       {wasSent && <p role="status">back in the queue, waiting for the loop</p>}
       {error && (
         <p role="status" className="error">
@@ -140,6 +161,12 @@ export function BlockedCard({ task, onSkip }: Props) {
       )}
     </article>
   );
+}
+
+/** An approved task leaves the inbox, so a review that ended here was not enough. */
+function ReviewProgress({ job }: { job: Job }) {
+  if (job.running || job.exit_code !== 0) return <JobProgress job={job} />;
+  return <p role="status">review finished · if the task stays here, the feedback above says why</p>;
 }
 
 /**

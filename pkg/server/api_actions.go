@@ -437,11 +437,8 @@ func (a *actions) startLoop(r *http.Request) (any, error) {
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	if a.loop != nil && a.loop.Running() {
-		return nil, failf(http.StatusConflict, "the loop is already running")
-	}
-	if label, pid := control.LoopState(a.opts.ColonyDir); label == "running" {
-		return nil, failf(http.StatusConflict, "a loop is already running (pid %d)", pid)
+	if err := a.landingBusyLocked(); err != nil {
+		return nil, err
 	}
 	// A stale sentinel from a previous stop would halt the new run immediately.
 	control.ClearStopSentinel(a.opts.ColonyDir)
@@ -454,6 +451,23 @@ func (a *actions) startLoop(r *http.Request) (any, error) {
 	control.RememberLoopArgs(a.opts.ColonyDir, argv)
 	go a.followLoop(runner)
 	return map[string][]string{"argv": argv}, nil
+}
+
+// landingBusyLocked fails while a loop, whoever started it, or a review retry
+// is running. Both can land tasks, so only one of them may run at a time.
+func (a *actions) landingBusyLocked() error {
+	if a.loop != nil && a.loop.Running() {
+		return failf(http.StatusConflict, "the loop is already running")
+	}
+	if label, pid := control.LoopState(a.opts.ColonyDir); label == "running" {
+		return failf(http.StatusConflict, "a loop is already running (pid %d)", pid)
+	}
+	for _, j := range a.jobs {
+		if j.cmd == retryReviewCmd && j.running() {
+			return failf(http.StatusConflict, "a review retry is already running")
+		}
+	}
+	return nil
 }
 
 // followLoop publishes the loop's output, then how it ended.
