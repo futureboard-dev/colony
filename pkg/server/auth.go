@@ -8,9 +8,13 @@ import (
 	"net/http"
 )
 
-// tokenCookie is the cookie that carries the per-process token once the
-// browser has exchanged the startup URL for it.
-const tokenCookie = "colony_token"
+// tokenCookie names the cookie that carries the per-process token once the
+// browser has exchanged the startup URL for it. Browsers share cookies between
+// ports, so the name includes the port to keep dashboards from overwriting
+// each other's token.
+func (s *Server) tokenCookie() string {
+	return fmt.Sprintf("colony_token_%d", s.port)
+}
 
 // newToken returns 32 random bytes, hex encoded.
 func newToken() (string, error) {
@@ -41,7 +45,7 @@ func (s *Server) requireLocalHost(next http.Handler) http.Handler {
 // requireToken rejects requests without a valid token cookie.
 func (s *Server) requireToken(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		c, err := r.Cookie(tokenCookie)
+		c, err := r.Cookie(s.tokenCookie())
 		if err != nil || !s.validToken(c.Value) {
 			writeError(w, http.StatusUnauthorized, "missing or invalid token; open the URL printed by colony serve")
 			return
@@ -66,7 +70,7 @@ func (s *Server) exchangeToken(next http.Handler) http.Handler {
 			return
 		}
 		http.SetCookie(w, &http.Cookie{
-			Name:     tokenCookie,
+			Name:     s.tokenCookie(),
 			Value:    s.token,
 			Path:     "/",
 			HttpOnly: true,

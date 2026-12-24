@@ -10,7 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `colony serve`: a local web dashboard embedded in the binary, bound to
-  127.0.0.1 and guarded by a per-start token.
+  127.0.0.1 and guarded by a per-start token. Without `--port` it takes the next
+  free port when 7777 is in use, so several projects can be served at once.
 - Inbox: blocked tasks and pull requests to review, the hive of all tasks, live
   agent lanes, and a warning strip that times how long a task has been halted.
 - Blocked tasks can be diagnosed, fixed, given a hint, escalated to another

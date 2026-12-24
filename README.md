@@ -287,8 +287,8 @@ Node needed).
 ![The colony web dashboard, inbox screen](docs/images/web-dashboard.png)
 
 ```bash
-colony serve                  # listen on 127.0.0.1:7777
-colony serve --port 8080      # use another port
+colony serve                  # listen on 127.0.0.1:7777, or the next free port
+colony serve --port 8080      # use exactly this port; an error if it is taken
 colony serve --open           # also open it in the browser
 ```
 
@@ -296,6 +296,9 @@ It prints a URL like `http://127.0.0.1:7777/?token=…`. Open that exact URL: th
 token is exchanged for a cookie and is new each time the server starts, so after
 a restart use the newly printed one. The server accepts connections from this
 machine only.
+
+To serve several projects at once, run `colony serve` in each: the second takes
+7778, the third 7779, and so on.
 
 Requires an initialized project (`colony init`). It can run at the same time as
 `colony tui`.

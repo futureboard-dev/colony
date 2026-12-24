@@ -5,11 +5,13 @@ package server
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
 	"strconv"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/futureboard-dev/colony/pkg/storage"
@@ -17,6 +19,9 @@ import (
 
 // shutdownTimeout bounds how long Serve waits for in-flight requests.
 const shutdownTimeout = 5 * time.Second
+
+// maxPortTries bounds how many ports Listen tries when Options.AutoPort is set.
+const maxPortTries = 100
 
 // registerActions adds the action endpoints to the authenticated API mux. It
 // registers nothing until api_actions.go assigns it from an init function.
@@ -27,6 +32,7 @@ type Options struct {
 	Root      string // project root
 	ColonyDir string // the project's .colony directory
 	Port      int    // TCP port on 127.0.0.1; 0 picks a free one
+	AutoPort  bool   // when Port is in use, try the ports after it
 	Store     *storage.SQLiteStore
 }
 
@@ -52,9 +58,9 @@ func Listen(opts Options) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	ln, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(opts.Port)))
+	ln, err := listenLocal(opts.Port, opts.AutoPort)
 	if err != nil {
-		return nil, fmt.Errorf("listen on port %d: %w", opts.Port, err)
+		return nil, err
 	}
 	s := &Server{
 		opts:  opts,
@@ -65,6 +71,21 @@ func Listen(opts Options) (*Server, error) {
 	}
 	s.handler = s.routes(static)
 	return s, nil
+}
+
+// listenLocal binds port on 127.0.0.1. With auto set it moves on to the next
+// port while the current one is in use; any other error is returned at once.
+func listenLocal(port int, auto bool) (net.Listener, error) {
+	for try := 1; ; try++ {
+		ln, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(port)))
+		if err == nil {
+			return ln, nil
+		}
+		if !auto || try == maxPortTries || !errors.Is(err, syscall.EADDRINUSE) {
+			return nil, fmt.Errorf("listen on port %d: %w", port, err)
+		}
+		port++
+	}
 }
 
 // URL is the address to open in a browser, including the access token.

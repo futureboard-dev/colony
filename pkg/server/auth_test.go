@@ -34,7 +34,7 @@ func TestAPIRequiresToken(t *testing.T) {
 			req, err := http.NewRequest(http.MethodGet, ts.base+tc.path, nil)
 			must(t, err)
 			if tc.cookie != "" {
-				req.AddCookie(&http.Cookie{Name: tokenCookie, Value: tc.cookie})
+				req.AddCookie(&http.Cookie{Name: ts.tokenCookie(), Value: tc.cookie})
 			}
 			resp, err := noRedirect().Do(req)
 			must(t, err)
@@ -43,6 +43,22 @@ func TestAPIRequiresToken(t *testing.T) {
 				t.Errorf("status %d, want %d", resp.StatusCode, tc.want)
 			}
 		})
+	}
+}
+
+func TestTwoServersInOneBrowser(t *testing.T) {
+	first, second := startServer(t, nil), startServer(t, nil)
+	client := first.login(t)
+	resp, err := client.Get(second.URL())
+	must(t, err)
+	resp.Body.Close()
+	for _, ts := range []*testServer{first, second} {
+		resp, err := client.Get(ts.base + "/api/state")
+		must(t, err)
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusOK {
+			t.Errorf("%s: status %d, want 200", ts.base, resp.StatusCode)
+		}
 	}
 }
 
@@ -61,7 +77,7 @@ func TestTokenExchange(t *testing.T) {
 			t.Fatalf("got %d cookies, want 1", len(cookies))
 		}
 		c := cookies[0]
-		if c.Name != "colony_token" || c.Value != ts.token {
+		if c.Name != fmt.Sprintf("colony_token_%d", ts.port) || c.Value != ts.token {
 			t.Errorf("unexpected cookie %s=%s", c.Name, c.Value)
 		}
 		if !c.HttpOnly || c.SameSite != http.SameSiteStrictMode || c.Path != "/" {
@@ -98,7 +114,7 @@ func TestHostCheck(t *testing.T) {
 				req, err := http.NewRequest(http.MethodGet, ts.base+path, nil)
 				must(t, err)
 				req.Host = tc.host
-				req.AddCookie(&http.Cookie{Name: tokenCookie, Value: ts.token})
+				req.AddCookie(&http.Cookie{Name: ts.tokenCookie(), Value: ts.token})
 				resp, err := noRedirect().Do(req)
 				must(t, err)
 				defer resp.Body.Close()

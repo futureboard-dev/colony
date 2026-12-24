@@ -116,6 +116,24 @@ func TestListenPortInUse(t *testing.T) {
 	}
 }
 
+func TestListenAutoPort(t *testing.T) {
+	t.Run("moves past a port in use", func(t *testing.T) {
+		ts := startServer(t, nil)
+		srv, err := Listen(Options{Port: ts.port, AutoPort: true})
+		must(t, err)
+		defer srv.ln.Close()
+		if srv.port <= ts.port || srv.port >= ts.port+maxPortTries {
+			t.Errorf("port = %d, want one shortly after %d", srv.port, ts.port)
+		}
+	})
+	t.Run("does not retry other errors", func(t *testing.T) {
+		_, err := Listen(Options{Port: 70000, AutoPort: true})
+		if err == nil || !strings.Contains(err.Error(), "port 70000") {
+			t.Errorf("err = %v, want a failure on port 70000", err)
+		}
+	})
+}
+
 func TestStaticUI(t *testing.T) {
 	ts := startServer(t, nil)
 	client := ts.login(t)

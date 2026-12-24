@@ -9,6 +9,8 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -52,7 +54,7 @@ func TestServeBindsLoopbackOnly(t *testing.T) {
 	out, in := io.Pipe()
 	done := make(chan error, 1)
 	go func() {
-		err := serveDashboard(ctx, in, project, 0, false)
+		err := serveDashboard(ctx, in, project, 0, false, false)
 		_ = in.CloseWithError(err)
 		done <- err
 	}()
@@ -100,6 +102,31 @@ func TestServeBindsLoopbackOnly(t *testing.T) {
 	}
 }
 
+func TestServeDashboardAutoPort(t *testing.T) {
+	ln, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	defer ln.Close()
+	port := ln.Addr().(*net.TCPAddr).Port
+
+	// Already cancelled: it binds, prints the URL and shuts down.
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	var out strings.Builder
+	if err := serveDashboard(ctx, &out, t.TempDir(), port, true, false); err != nil {
+		t.Fatalf("serve: %v", err)
+	}
+	printed, err := url.Parse(strings.TrimSpace(out.String()))
+	if err != nil {
+		t.Fatalf("parse url: %v", err)
+	}
+	got, err := strconv.Atoi(printed.Port())
+	if err != nil || got <= port {
+		t.Errorf("port = %q, want one after %d", printed.Port(), port)
+	}
+}
+
 func TestServeDashboardErrors(t *testing.T) {
 	t.Run("port in use", func(t *testing.T) {
 		ln, err := net.Listen("tcp4", "127.0.0.1:0")
@@ -108,13 +135,13 @@ func TestServeDashboardErrors(t *testing.T) {
 		}
 		defer ln.Close()
 		port := ln.Addr().(*net.TCPAddr).Port
-		if err := serveDashboard(context.Background(), io.Discard, t.TempDir(), port, false); err == nil {
+		if err := serveDashboard(context.Background(), io.Discard, t.TempDir(), port, false, false); err == nil {
 			t.Error("expected an error")
 		}
 	})
 	t.Run("store cannot be opened", func(t *testing.T) {
 		missing := filepath.Join("/dev/null", "project")
-		if err := serveDashboard(context.Background(), io.Discard, missing, 0, false); err == nil {
+		if err := serveDashboard(context.Background(), io.Discard, missing, 0, false, false); err == nil {
 			t.Error("expected an error")
 		}
 	})
