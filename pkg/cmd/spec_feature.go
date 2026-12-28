@@ -1,9 +1,12 @@
 package cmd
 
 import (
+	"bytes"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -14,6 +17,7 @@ import (
 	"github.com/futureboard-dev/colony/pkg/llm"
 	"github.com/futureboard-dev/colony/pkg/module"
 	"github.com/futureboard-dev/colony/pkg/prompt"
+	"github.com/futureboard-dev/colony/pkg/spec"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 )
@@ -478,41 +482,102 @@ func runSpecFeatureContinue(cmd *cobra.Command, cfg *config.Config, root, slugNa
 		return nil
 	}
 
-	p, err := prompt.SpecFeatureRevise(string(data))
+	marked, err := spec.MarkSections(string(data))
+	if err != nil {
+		return fmt.Errorf("cannot revise by section: %w", err)
+	}
+	p, err := prompt.SpecFeatureRevise(marked)
 	if err != nil {
 		return fmt.Errorf("build prompt: %w", err)
 	}
 
-	// Write revised output to a temp file, then atomically replace the original.
-	tmp, err := os.CreateTemp(filepath.Dir(taskFile), "TASK.*.md")
-	if err != nil {
-		return fmt.Errorf("create temp file: %w", err)
-	}
-	tmpName := tmp.Name()
-	defer func() { os.Remove(tmpName) }()
-
 	ex := llm.New(providerLLM(cfg, sfProvider, "spec"))
 	fmt.Printf("%sRevising spec for %q...%s\n", ansiCyan, slugName, ansiReset)
-	if err := specFeatureLLM(cmd, ex, root, p, tmp); err != nil {
-		tmp.Close()
+	var reply bytes.Buffer
+	if err := specFeatureLLM(cmd, ex, root, p, &reply); err != nil {
 		return fmt.Errorf("llm: %w", err)
 	}
-	if err := tmp.Close(); err != nil {
-		return fmt.Errorf("write temp spec: %w", err)
+	revised, err := spec.Revise(string(data), reply.String())
+	if err != nil {
+		return fmt.Errorf("merge revision (%s unchanged): %w", filepath.Base(taskFile), err)
 	}
 
-	if err := os.Rename(tmpName, taskFile); err != nil {
-		return fmt.Errorf("replace TASK.md: %w", err)
+	// An edit made while the model ran would be lost.
+	now, err := os.ReadFile(taskFile)
+	if err != nil {
+		return fmt.Errorf("read spec again: %w", err)
+	}
+	if specHash(now) != current {
+		return fmt.Errorf("%s changed while the model was running — nothing written, run --continue again", filepath.Base(taskFile))
+	}
+
+	if err := writeRevision(taskFile, data, []byte(revised)); err != nil {
+		return err
 	}
 
 	// Record the hash of the freshly-revised spec so subsequent --continue
 	// calls without edits are skipped.
-	revised, _ := os.ReadFile(taskFile)
-	_ = os.WriteFile(hashFile, []byte(specHash(revised)), 0644)
+	_ = os.WriteFile(hashFile, []byte(specHash([]byte(revised))), 0644)
 
 	fmt.Printf("%s✓ Revised spec: %s%s\n", ansiGreen, slugName, ansiReset)
 	fmt.Printf("  Task file: %s\n", taskFile)
 	return nil
+}
+
+// writeRevision saves the original as TASK.prev.md and replaces TASK.md with
+// the revision. Both new files are written to temp files first, and a failure
+// at any step puts back what was there, so neither file changes on error.
+func writeRevision(taskFile string, original, revised []byte) error {
+	dir := filepath.Dir(taskFile)
+	prevFile := filepath.Join(dir, "TASK.prev.md")
+
+	newTask, err := writeTemp(dir, "TASK.*.md", revised)
+	if err != nil {
+		return fmt.Errorf("write temp spec: %w", err)
+	}
+	defer os.Remove(newTask)
+	newPrev, err := writeTemp(dir, "TASK.prev.*.md", original)
+	if err != nil {
+		return fmt.Errorf("write temp previous spec: %w", err)
+	}
+	defer os.Remove(newPrev)
+
+	oldPrev, prevErr := os.ReadFile(prevFile)
+	if prevErr != nil && !errors.Is(prevErr, fs.ErrNotExist) {
+		return fmt.Errorf("read previous spec: %w", prevErr)
+	}
+	if err := os.Rename(newPrev, prevFile); err != nil {
+		return fmt.Errorf("save previous spec: %w", err)
+	}
+	if err := os.Rename(newTask, taskFile); err != nil {
+		// Put the old previous version back.
+		if prevErr != nil {
+			_ = os.Remove(prevFile)
+		} else {
+			_ = os.WriteFile(prevFile, oldPrev, 0644)
+		}
+		return fmt.Errorf("replace TASK.md: %w", err)
+	}
+	return nil
+}
+
+// writeTemp writes data to a new file in dir and returns its name.
+func writeTemp(dir, pattern string, data []byte) (string, error) {
+	f, err := os.CreateTemp(dir, pattern)
+	if err != nil {
+		return "", err
+	}
+	name := f.Name()
+	if _, err := f.Write(data); err != nil {
+		f.Close()
+		os.Remove(name)
+		return "", err
+	}
+	if err := f.Close(); err != nil {
+		os.Remove(name)
+		return "", err
+	}
+	return name, nil
 }
 
 func specHash(data []byte) string {

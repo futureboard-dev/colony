@@ -7,6 +7,8 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+
+	"github.com/futureboard-dev/colony/pkg/spec"
 )
 
 // writeFile writes a file, creating its directory.
@@ -192,12 +194,12 @@ func TestNotes(t *testing.T) {
 }
 
 func TestFormatNoteStaysOneComment(t *testing.T) {
-	got, err := formatNote("A --> B\nC", "why\r\nnot --> D?")
+	got, err := spec.FormatNote("A --> B\nC", "why\r\nnot --> D?")
 	must(t, err)
 	if want := `<!-- note: "A --&gt; B C" — why not --&gt; D? -->`; got != want {
 		t.Errorf("got %q, want %q", got, want)
 	}
-	if !notePattern.MatchString(got) {
+	if !spec.IsNoteLine(got) {
 		t.Error("the note would not be recognised for deletion")
 	}
 }

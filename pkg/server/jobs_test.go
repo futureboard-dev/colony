@@ -202,8 +202,12 @@ func TestJobRevise(t *testing.T) {
 	var started jobJSON
 	ts.call(t, client, "POST", "/api/jobs", revise, http.StatusOK, &started)
 
-	if got := readFile(t, filepath.Join(dir, prevSpecFile)); got != "# Pay\n" {
-		t.Errorf("previous revision %q", got)
+	// The revision saves TASK.prev.md when it succeeds; starting it does not.
+	if _, err := os.Stat(filepath.Join(dir, prevSpecFile)); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("previous revision saved before the revision finished: %v", err)
+	}
+	if got := readFile(t, filepath.Join(dir, specFile)); got != "# Pay\n" {
+		t.Errorf("spec changed by starting a revision: %q", got)
 	}
 	if !started.Running || started.ExitCode != nil {
 		t.Errorf("started job %+v", started)
@@ -218,6 +222,12 @@ func TestJobRevise(t *testing.T) {
 		missing := revise
 		missing.Args = []string{"nope"}
 		ts.call(t, client, "POST", "/api/jobs", missing, http.StatusNotFound, nil)
+	})
+	t.Run("spec without TASK.md", func(t *testing.T) {
+		must(t, os.Mkdir(filepath.Join(ts.colonyDir, "specs", "bare"), 0o755))
+		bare := revise
+		bare.Args = []string{"bare"}
+		ts.call(t, client, "POST", "/api/jobs", bare, http.StatusNotFound, nil)
 	})
 }
 
