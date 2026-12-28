@@ -55,6 +55,11 @@ var actionHelp = map[View][]helpEntry{
 		{"y", "copy session id"},
 		{"c", "run command…"},
 	},
+	ViewSpecs: {
+		{"n", "add note to line"},
+		{"x", "delete note on line"},
+		{"r", "revise with notes"},
+	},
 	ViewLiveOutput: {
 		{"s", "stop after current"},
 		{"K", "kill (SIGTERM)"},

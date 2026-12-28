@@ -21,6 +21,7 @@ const (
 	ViewTaskDetail
 	ViewSessions
 	ViewLiveOutput
+	ViewSpecs
 )
 
 // String returns the display name for the view title.
@@ -36,12 +37,14 @@ func (v View) String() string {
 		return "Sessions"
 	case ViewLiveOutput:
 		return "Live Output"
+	case ViewSpecs:
+		return "Specs"
 	default:
 		return "Unknown"
 	}
 }
 
-// FromNumber maps the number keys 1..5 to a View.
+// FromNumber maps the number keys 1..6 to a View.
 func FromNumber(n int) (View, bool) {
 	switch n {
 	case 1:
@@ -54,6 +57,8 @@ func FromNumber(n int) (View, bool) {
 		return ViewSessions, true
 	case 5:
 		return ViewLiveOutput, true
+	case 6:
+		return ViewSpecs, true
 	default:
 		return ViewDashboard, false
 	}
@@ -192,6 +197,9 @@ type Model struct {
 
 	// Blocked-task recovery flow (ModalBlockFlow). Nil when not showing.
 	blockFlow *blockFlowState
+
+	// Specs view state, including the runner that revises a spec.
+	specs specsState
 }
 
 // Add Task modal field indices. The text inputs occupy 0..addNoFormatField-1;
@@ -263,8 +271,12 @@ func New(opts Options, store Store) *Model {
 	if opts.ColonyDir != "" {
 		m.tailer = control.NewLogTailer(filepath.Join(opts.ColonyDir, control.LoopLogFile))
 	}
+	m.specs = newSpecsState()
 	if m.view == ViewTaskDetail {
 		m.view = ViewQueue // task detail requires a selected task
+	}
+	if m.view == ViewSpecs {
+		m.loadSpecs()
 	}
 	if opts.StartupLog != "" {
 		m.notifier.Push(opts.StartupLog, ToastAsync)
@@ -371,7 +383,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, nil
 
 	case pollTickMsg:
+		m.refreshSpecs()
 		return m, m.handlePoll()
+
+	case specReviseDoneMsg:
+		return m, m.handleReviseDone(msg)
 
 	case DBResultMsg:
 		if msg.Err != nil {
@@ -499,6 +515,9 @@ func (m *Model) setLockedState() {
 func (m *Model) handleViewRouting(v View) {
 	m.view = v
 	m.cursor = 0
+	if v == ViewSpecs {
+		m.loadSpecs()
+	}
 }
 
 // handleKey dispatches search input, then view-local keys, then globals.
@@ -533,6 +552,9 @@ func (m *Model) handleKey(key tea.KeyMsg) (tea.Model, tea.Cmd) {
 		return m, nil
 	case "5", "v":
 		m.handleViewRouting(ViewLiveOutput)
+		return m, nil
+	case "6", "p":
+		m.handleViewRouting(ViewSpecs)
 		return m, nil
 	case "a":
 		return m, m.openAddTask()
@@ -627,6 +649,8 @@ func (m *Model) handleViewKey(key tea.KeyMsg) (bool, tea.Cmd) {
 			m.toggleSessionTaskScope()
 			return true, nil
 		}
+	case ViewSpecs:
+		return m.handleSpecsKey(key)
 	case ViewLiveOutput:
 		switch key.String() {
 		case "f":

@@ -9,6 +9,10 @@ import (
 	"github.com/futureboard-dev/colony/pkg/control"
 )
 
+// colonyBinary resolves the executable that is spawned. Tests replace it: under
+// `go test` the running executable is the test binary, which would rerun itself.
+var colonyBinary = control.ColonyBinary
+
 // outputLineMsg carries one line of child-process output into the update loop.
 type outputLineMsg struct{ line string }
 
@@ -41,7 +45,7 @@ func (m *Model) startLoop(label string, args []string) tea.Cmd {
 	control.ClearStopSentinel(m.opts.ColonyDir)
 
 	dir := or(m.opts.Root, ".")
-	if err := m.runner.Start(control.ColonyBinary(), dir, label, args); err != nil {
+	if err := m.runner.Start(colonyBinary(), dir, label, args); err != nil {
 		m.notifier.Push("Start failed: "+err.Error(), ToastErr)
 		return nil
 	}
@@ -129,7 +133,7 @@ func (m *Model) runInteractiveLoop() tea.Cmd {
 	control.ClearStopSentinel(m.opts.ColonyDir)
 	m.modal = ModalNone
 
-	cmd := exec.Command(control.ColonyBinary(), "loop", "--once")
+	cmd := exec.Command(colonyBinary(), "loop", "--once")
 	cmd.Dir = or(m.opts.Root, ".")
 	return tea.ExecProcess(cmd, func(err error) tea.Msg {
 		return processExitedMsg{label: "loop --once (interactive)", err: err}
