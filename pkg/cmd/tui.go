@@ -35,7 +35,7 @@ Flags:
   --refresh <dur>   Poll interval (default 1s, min 100ms)
   --no-color        Force monochrome rendering
   --force           Start even when another TUI instance is detected
-  --view <v>        Initial view (dashboard, queue, detail, sessions, live)`,
+  --view <v>        Initial view (dashboard, queue, detail, sessions, live, specs)`,
 	PreRunE: func(cmd *cobra.Command, args []string) error {
 		return parseRefreshFlag()
 	},
@@ -46,7 +46,7 @@ func init() {
 	tuiCmd.Flags().StringVar(&tuiRefresh, "refresh", "1s", "poll interval (min 100ms)")
 	tuiCmd.Flags().BoolVar(&tuiNoColor, "no-color", false, "force monochrome rendering")
 	tuiCmd.Flags().BoolVar(&tuiForce, "force", false, "start even when another TUI instance is detected")
-	tuiCmd.Flags().StringVar(&tuiStartView, "view", "", "initial view (dashboard, queue, detail, sessions, live)")
+	tuiCmd.Flags().StringVar(&tuiStartView, "view", "", "initial view (dashboard, queue, detail, sessions, live, specs)")
 }
 
 // parseRefreshFlag validates/normalizes the --refresh duration.
@@ -78,6 +78,8 @@ func resolveStartView(s string) (tui.View, error) {
 		return tui.ViewSessions, nil
 	case "live", "output", "liveoutput":
 		return tui.ViewLiveOutput, nil
+	case "specs":
+		return tui.ViewSpecs, nil
 	default:
 		return tui.ViewDashboard, fmt.Errorf("unknown --view %q", s)
 	}

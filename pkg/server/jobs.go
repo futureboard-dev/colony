@@ -156,7 +156,9 @@ func (a *actions) startJob(r *http.Request) (any, error) {
 		return nil, failf(http.StatusConflict, "a job is already running on spec %q", j.spec)
 	}
 	if j.spec != "" && slices.Contains(argv, "--continue") {
-		if err := a.keepPreviousSpec(j.spec); err != nil {
+		// The revision saves TASK.prev.md itself; this only fails early for a
+		// spec that does not exist.
+		if err := a.checkSpecExists(j.spec); err != nil {
 			return nil, err
 		}
 	}

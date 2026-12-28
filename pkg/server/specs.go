@@ -9,11 +9,11 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/futureboard-dev/colony/pkg/spec"
 	"gopkg.in/yaml.v3"
 )
 
@@ -27,8 +27,6 @@ const (
 
 var (
 	slugPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
-	// notePattern matches the lines addNote writes.
-	notePattern = regexp.MustCompile(`^<!-- note: ".*" — .* -->\r?$`)
 )
 
 // specSummaryJSON is one entry of GET /api/specs.
@@ -261,15 +259,15 @@ func (a *actions) addNote(r *http.Request) (any, error) {
 	if err := readJSON(r, &req); err != nil {
 		return nil, err
 	}
-	note, err := formatNote(req.Quote, req.Comment)
-	if err != nil {
-		return nil, err
+	if _, err := spec.FormatNote(req.Quote, req.Comment); err != nil {
+		return nil, noteFailure(err)
 	}
-	return a.editSpec(r.PathValue("slug"), func(lines []string) ([]string, error) {
-		if req.Line < 1 || req.Line > lineCount(lines) {
-			return nil, failf(http.StatusBadRequest, "line %d is not in %s", req.Line, specFile)
+	return a.editSpec(r.PathValue("slug"), func(text string) (string, error) {
+		out, err := spec.AddNote(text, req.Line, req.Quote, req.Comment)
+		if errors.Is(err, spec.ErrNoteLine) {
+			return "", failf(http.StatusBadRequest, "line %d is not in %s", req.Line, specFile)
 		}
-		return slices.Insert(lines, req.Line, note), nil
+		return out, noteFailure(err)
 	})
 }
 
@@ -279,39 +277,34 @@ func (a *actions) deleteNote(r *http.Request) (any, error) {
 	if err != nil {
 		return nil, failf(http.StatusBadRequest, "invalid line %q", r.PathValue("line"))
 	}
-	return a.editSpec(r.PathValue("slug"), func(lines []string) ([]string, error) {
-		if line < 1 || line > len(lines) || !notePattern.MatchString(lines[line-1]) {
-			return nil, failf(http.StatusNotFound, "no note on line %d", line)
+	return a.editSpec(r.PathValue("slug"), func(text string) (string, error) {
+		out, err := spec.DeleteNote(text, line)
+		if errors.Is(err, spec.ErrNoNote) {
+			return "", failf(http.StatusNotFound, "no note on line %d", line)
 		}
-		return slices.Delete(lines, line-1, line), nil
+		return out, noteFailure(err)
 	})
 }
 
-// formatNote builds the note comment as a single line. "-->" in the text would
-// end the comment early, so it is escaped.
-func formatNote(quote, comment string) (string, error) {
-	clean := func(s string) string {
-		return strings.ReplaceAll(strings.Join(strings.Fields(s), " "), "-->", "--&gt;")
+// noteFailure maps an error of pkg/spec to the response for it. Errors it does
+// not know stay as they are.
+func noteFailure(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, spec.ErrNoteText):
+		return failf(http.StatusBadRequest, "quote and comment are required")
+	case errors.Is(err, spec.ErrNoteLine):
+		return failf(http.StatusBadRequest, "%v", err)
+	case errors.Is(err, spec.ErrNoNote):
+		return failf(http.StatusNotFound, "%v", err)
 	}
-	quote, comment = clean(quote), clean(comment)
-	if quote == "" || comment == "" {
-		return "", failf(http.StatusBadRequest, "quote and comment are required")
-	}
-	return fmt.Sprintf(`<!-- note: "%s" — %s -->`, quote, comment), nil
-}
-
-// lineCount counts lines split on "\n", without the empty string that follows
-// a final line break.
-func lineCount(lines []string) int {
-	if lines[len(lines)-1] == "" {
-		return len(lines) - 1
-	}
-	return len(lines)
+	return err
 }
 
 // editSpec rewrites TASK.md through edit and returns the new text. It refuses
 // while a job is rewriting the file, since one of the changes would be lost.
-func (a *actions) editSpec(slug string, edit func(lines []string) ([]string, error)) (any, error) {
+func (a *actions) editSpec(slug string, edit func(text string) (string, error)) (any, error) {
 	root, err := a.openSpec(slug)
 	if err != nil {
 		return nil, err
@@ -326,11 +319,10 @@ func (a *actions) editSpec(slug string, edit func(lines []string) ([]string, err
 	if err != nil {
 		return nil, err
 	}
-	lines, err := edit(strings.Split(string(data), "\n"))
+	text, err := edit(string(data))
 	if err != nil {
 		return nil, err
 	}
-	text := strings.Join(lines, "\n")
 	if err := root.WriteFile(specFile, []byte(text), 0o644); err != nil {
 		return nil, fmt.Errorf("write spec: %w", err)
 	}
@@ -349,22 +341,17 @@ func readTask(root *os.Root) ([]byte, error) {
 	return data, nil
 }
 
-// keepPreviousSpec copies TASK.md to TASK.prev.md before a revision, so the
-// two can be compared afterwards.
-func (a *actions) keepPreviousSpec(slug string) error {
+// checkSpecExists fails with 404 if a spec has no TASK.md.
+func (a *actions) checkSpecExists(slug string) error {
 	root, err := a.openSpec(slug)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = root.Close() }()
-	a.specMu.Lock()
-	defer a.specMu.Unlock()
-	data, err := readTask(root)
-	if err != nil {
-		return err
-	}
-	if err := root.WriteFile(prevSpecFile, data, 0o644); err != nil {
-		return fmt.Errorf("keep previous spec: %w", err)
+	if _, err := root.Stat(specFile); errors.Is(err, fs.ErrNotExist) {
+		return failf(http.StatusNotFound, "spec has no %s", specFile)
+	} else if err != nil {
+		return fmt.Errorf("read spec: %w", err)
 	}
 	return nil
 }

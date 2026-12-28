@@ -92,12 +92,14 @@ func (m *Model) renderBody(w, h int) string {
 		return m.renderSessions(w, h)
 	case ViewLiveOutput:
 		return m.renderLiveOutput(w, h)
+	case ViewSpecs:
+		return m.renderSpecs(w, h)
 	}
 	return strings.Repeat("\n", h-1)
 }
 
 // tabs lists the views in number-key order.
-var tabs = []View{ViewDashboard, ViewQueue, ViewTaskDetail, ViewSessions, ViewLiveOutput}
+var tabs = []View{ViewDashboard, ViewQueue, ViewTaskDetail, ViewSessions, ViewLiveOutput, ViewSpecs}
 
 // renderTabBar draws the view switcher. The active view is bracketed so it
 // reads as selected even without color, and the loop status sits on the right.
@@ -128,7 +130,7 @@ func (m *Model) renderTabBar(w int) string {
 var statusHints = map[View][2]string{
 	ViewDashboard: {
 		"[q]uit  [Enter] queue  [a]dd task  [l]oop ctrl  [c]ommand  [o]bserve",
-		"[R]eview  [1-5] views  [s]essions  [v] live output  [?]help",
+		"[R]eview  [1-6] views  [s]essions  [v] live output  [?]help",
 	},
 	ViewQueue: {
 		"[q]uit  [Enter] detail  [r]etry  [x]delete  [b]lock  [m]ark done",
@@ -136,11 +138,15 @@ var statusHints = map[View][2]string{
 	},
 	ViewTaskDetail: {
 		"[q]uit  [Esc] back  [r]etry  [b]lock  [m]ark done  [x]delete",
-		"[f]ix blocked  [y] copy id  [c]ommand  [1-5] views  [?]help",
+		"[f]ix blocked  [y] copy id  [c]ommand  [1-6] views  [?]help",
 	},
 	ViewSessions: {
-		"[q]uit  [1-5] views  [t]ype  [S]tatus  [f]ilter sort  [T] task scope",
+		"[q]uit  [1-6] views  [t]ype  [S]tatus  [f]ilter sort  [T] task scope",
 		"[y] copy session id  [c]ommand  [j/k] move  [?]help",
+	},
+	ViewSpecs: {
+		"[q]uit  [Enter] open  [Esc] back  [n]ote on line  [x] delete note  [r]evise",
+		"[j/k] move  [g/G] top/bottom  [1-6] views  [?]help",
 	},
 	ViewLiveOutput: {
 		"[s]top after current  [K]ill (SIGTERM)  [r]estart  [f]reeze  [j/k] scroll",
